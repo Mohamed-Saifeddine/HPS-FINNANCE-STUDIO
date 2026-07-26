@@ -1,0 +1,37 @@
+# --- Python / Django ---
+venv/
+**/__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Secrets — never commit real credentials, only .env.example
+.env
+*.env
+!.env.example
+
+# --- Node / frontend (frontend/ has its own .gitignore too) ---
+node_modules/
+dist/
+.vite/
+*.local
+
+# --- Data (large / regenerable, not source) ---
+# PDFs are re-downloadable via `python manage.py scrape_reports`.
+# Charts are generated on demand by chart_tool.
+data/raw_pdfs/
+data/charts/
+backend/data/charts/
+
+# --- Claude Code local settings (personal, not shared) ---
+.claude/settings.local.json
+.claude/scheduled_tasks.lock
+
+# --- IDE / OS ---
+.vscode/
+.idea/
+.DS_Store
+**/.DS_Store
+
+# --- Logs ---
+*.log

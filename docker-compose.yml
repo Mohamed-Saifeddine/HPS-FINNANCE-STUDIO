@@ -1,0 +1,30 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: hps_postgres
+    environment:
+      POSTGRES_USER: hps
+      POSTGRES_PASSWORD: hps_password
+      POSTGRES_DB: hps_financial
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hps -d hps_financial"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: hps_qdrant
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrant_data:/qdrant/storage
+
+volumes:
+  postgres_data:
+  qdrant_data:
