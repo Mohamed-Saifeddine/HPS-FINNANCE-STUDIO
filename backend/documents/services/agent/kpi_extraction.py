@@ -9,6 +9,7 @@ Accepted KPIs are written to FinancialMetric with method='llm' and a scope + quo
 """
 
 import json
+import os
 import re
 
 from langchain_core.prompts import ChatPromptTemplate
@@ -18,6 +19,7 @@ from pydantic import BaseModel, ValidationError
 from typing import Literal, Optional
 
 MODEL = "qwen3.5:9b"
+OLLAMA_BASE_URL = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434")
 
 CANONICAL_METRICS = ["revenue", "net_income", "ebitda", "ebit", "depreciation_amortization",
                      "assets", "liabilities", "equity", "cash_flow"]
@@ -98,7 +100,8 @@ def _parse(message):
 
 def build_chain():
     """LCEL chain: prompt | qwen3.5(json) | Pydantic-validated output."""
-    llm = ChatOllama(model=MODEL, temperature=0, format="json", reasoning=False, num_predict=1024)
+    llm = ChatOllama(model=MODEL, temperature=0, format="json", reasoning=False, num_predict=1024,
+                     base_url=OLLAMA_BASE_URL)
     return _PROMPT | llm | RunnableLambda(_parse)
 
 

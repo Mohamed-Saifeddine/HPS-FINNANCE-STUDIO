@@ -12,6 +12,8 @@ The tool routing is driven by the benchmark evaluation:
     across years and loses the right report), so the Document Agent uses it.
 """
 
+import os
+
 from langchain_core.tools import tool
 from langchain_ollama import ChatOllama
 from langgraph.prebuilt import create_react_agent
@@ -19,6 +21,10 @@ from langgraph.prebuilt import create_react_agent
 from documents.services.agent import tools as t
 
 MODEL = "qwen3.5:9b"
+# Ollama can live on a different machine (a GPU desktop on the LAN) than the
+# one running Django — set OLLAMA_BASE_URL in .env, defaults to localhost for
+# a single-machine setup.
+OLLAMA_BASE_URL = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434")
 
 
 def _llm():
@@ -38,7 +44,8 @@ def _llm():
     exhaustive listings get trimmed.
     """
     return ChatOllama(model=MODEL, temperature=0, reasoning=False,
-                      num_predict=640, num_ctx=16384, keep_alive="30m")
+                      num_predict=640, num_ctx=16384, keep_alive="30m",
+                      base_url=OLLAMA_BASE_URL)
 
 
 def _llm_on(base_url):
@@ -127,6 +134,12 @@ Règles impératives :
   `financial_series_tool` : il lit une base de chiffres déjà validés et cités, la source
   la plus fiable. Pour « actifs 2016 », appelle `financial_series_tool("total des actifs",
   [2016])` et reprends la valeur telle quelle.
+- Pour un RATIO nommé (ROE, ROA, marge nette, marge d'EBITDA, marge d'exploitation),
+  `financial_series_tool` renvoie DIRECTEMENT le ratio déjà calculé (ex.
+  `financial_series_tool("ROE", [2024])` renvoie le ROE en %, pas le résultat net brut).
+  N'explique JAMAIS la formule du ratio en préambule et ne calcule JAMAIS toi-même
+  résultat net ÷ capitaux propres (ou équivalent) — appelle l'outil directement dès ton
+  premier message, sans phrase d'introduction sur ta méthode.
 - Dès qu'il y a comparaison, évolution, croissance, variation ou CAGR sur plusieurs années,
   utilise `compare_metric_tool` : il renvoie les valeurs par année, la croissance et le
   CAGR, déjà calculés et sourcés. Reprends `growth_pct`, `cagr_pct`, `absolute_change`,

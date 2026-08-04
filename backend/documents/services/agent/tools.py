@@ -10,6 +10,7 @@ LangChain tools separately, keeping this module testable on its own.
 """
 
 import json
+import os
 import re
 import statistics
 import uuid
@@ -34,7 +35,8 @@ _retriever = HybridRetriever()
 
 CHARTS_DIR = Path(settings.BASE_DIR).parent / "data" / "charts"
 
-OLLAMA_CHAT_URL = "http://localhost:11434/api/chat"
+OLLAMA_BASE_URL = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434")
+OLLAMA_CHAT_URL = f"{OLLAMA_BASE_URL}/api/chat"
 EXTRACTION_MODEL = "qwen3.5:9b"
 
 # Human-readable label per document type, for citations the user can verify.
@@ -182,7 +184,9 @@ def kpi_tool(metric_name, years=None):
 # Absolute financial-statement totals for HPS are in the tens of millions of MAD
 # at least; ratios are percentages. Anything outside these ranges is a bad
 # extraction (a per-share figure, a fragment, a mis-read cell).
-_ABSOLUTE_METRICS = {"revenue", "net_income", "ebitda", "ebit", "assets", "liabilities", "equity", "cash_flow"}
+_ABSOLUTE_METRICS = {"revenue", "net_income", "ebitda", "ebit", "assets", "liabilities", "equity",
+                     "cash_flow", "cash", "current_assets", "current_liabilities",
+                     "retained_earnings", "working_capital", "net_debt"}
 _RATIO_METRICS = {"roe", "roa", "operating_margin", "net_margin", "ebitda_margin"}
 _ABSOLUTE_MIN = 10_000_000  # 10 M MAD floor
 _ABSOLUTE_MAX = 100_000_000_000  # 100 B MAD ceiling (sanity)
@@ -215,6 +219,21 @@ _METRIC_KEYWORDS = [
     ("marge d'ebitda", "ebitda_margin"), ("marge ebitda", "ebitda_margin"),
     ("marge nette", "net_margin"), ("marge bénéficiaire nette", "net_margin"),
     ("marge d'exploitation", "operating_margin"), ("marge opérationnelle", "operating_margin"),
+    # --- new balance-sheet sub-metrics: must precede the broader metrics whose
+    # keywords they're a substring of ("actif circulant" contains "actif",
+    # "passif circulant" contains "passif") — same substring-shadowing rule as
+    # above. Real bug found live: these queries were caught by the generic
+    # assets/liabilities keywords below and answered from the wrong metric. ---
+    ("actif circulant", "current_assets"),
+    ("passif circulant", "current_liabilities"),
+    ("fonds de roulement", "working_capital"),
+    ("réserves consolidées", "retained_earnings"), ("report à nouveau", "retained_earnings"),
+    ("dette nette", "net_debt"), ("dette financière nette", "net_debt"),
+    # "trésorerie" alone is a BALANCE (cash on hand) in everyday French finance
+    # usage — only "flux de trésorerie" is the FLOW. These flow-specific phrases
+    # must come first, or "trésorerie" would swallow them via substring match.
+    ("flux de trésorerie", "cash_flow"), ("cash flow", "cash_flow"),
+    ("trésorerie disponible", "cash"), ("disponibilités", "cash"), ("trésorerie", "cash"),
     # --- absolute metrics ---
     ("chiffre d'affaires", "revenue"), ("chiffres d'affaires", "revenue"),
     ("affaires", "revenue"), ("revenus", "revenue"), ("ventes", "revenue"),
@@ -224,7 +243,6 @@ _METRIC_KEYWORDS = [
     ("capitaux propres", "equity"), ("fonds propres", "equity"),
     ("total des actifs", "assets"), ("total actif", "assets"), ("actifs", "assets"), ("actif", "assets"),
     ("total des dettes", "liabilities"), ("dettes", "liabilities"), ("passif", "liabilities"),
-    ("flux de trésorerie", "cash_flow"), ("trésorerie", "cash_flow"), ("cash flow", "cash_flow"),
 ]
 
 

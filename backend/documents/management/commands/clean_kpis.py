@@ -168,8 +168,8 @@ class Command(BaseCommand):
         compact = " ".join(quote.replace("'", " ").split())
         glued = re.sub(r"\s+", "", compact)
         if r.metric_name == "assets":
-            if "totaldupassif" in glued or "totalpassif" in glued:
-                return "libellé incompatible avec assets (Total Passif)"
+            if "totaldupassif" in glued or "totalpassif" in glued or "totalliabilities" in glued:
+                return "libellé incompatible avec assets (Total Passif / Total Liabilities)"
             if "currentassets" in glued or "actifcirculant" in glued:
                 return "actifs partiels (current assets/actif circulant), pas total actifs"
             if "actifimmobilise" in glued or "fixedassets" in glued:
