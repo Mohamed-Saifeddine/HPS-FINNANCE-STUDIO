@@ -28,6 +28,7 @@ from langchain_core.tools import tool
 from langgraph.prebuilt import create_react_agent
 
 from documents.services.agent import tools as t
+from documents.services.agent.analysis_workflow import run_analysis_workflow
 from documents.services.agent.agents.specialists import (
     MODEL,
     _llm,
@@ -84,12 +85,20 @@ def document_analyst(task: str) -> str:
 
 @tool
 def chart_tool(chart_type: str, labels: list, values: list[float],
-               title: str = "", ylabel: str = "") -> dict:
-    """Génère un graphique (chart_type : 'bar' ou 'line') à partir de séries DÉJÀ
-    obtenues via `financial_analyst`, et renvoie le chemin du PNG. labels = axe x
-    (ex. années), values = axe y."""
+               title: str = "", ylabel: str = "", color: str = None,
+               colors: list[str] = None) -> dict:
+    """Génère un graphique à partir de séries DÉJÀ obtenues via `financial_analyst`,
+    et renvoie le chemin du PNG.
+    chart_type : 'bar', 'bar_horizontal', 'line', 'pie' ou 'area' — CELUI CHOISI PAR
+    L'UTILISATEUR, jamais un défaut arbitraire.
+    color : couleur choisie par l'utilisateur — un nom en français ('bleu', 'vert',
+    'rouge', 'orange', 'violet', 'gris', 'jaune', 'turquoise', 'noir') ou un hex
+    ('#1f4c73'). `colors` peut contenir une couleur par valeur quand l'utilisateur
+    en choisit plusieurs. N'appelle cet outil qu'APRÈS avoir ces choix.
+    labels = axe x (ex. années) ou noms des parts (pie), values = axe y ou tailles
+    des parts (pie)."""
     return t.chart_tool(chart_type=chart_type, labels=labels, values=values,
-                        title=title, ylabel=ylabel)
+                        title=title, ylabel=ylabel, color=color, colors=colors)
 
 
 SUPERVISOR_PROMPT = """Tu es le superviseur d'une équipe d'analystes financiers du groupe HPS.
@@ -107,8 +116,17 @@ Tes agents (tes outils) :
 Méthode :
 1. Décompose la question. Si elle mêle chiffres ET qualitatif, appelle les DEUX agents.
 2. Délègue chaque sous-tâche à l'agent compétent, avec une consigne autonome et précise.
-3. Si un graphique est demandé, récupère d'abord les chiffres via `financial_analyst`,
-   puis appelle `chart_tool` avec ces valeurs.
+3. Si un graphique est demandé et que le type de diagramme (barres/barres horizontales/
+   courbe/camembert/aire)
+   OU la couleur ne sont PAS précisés dans la question, NE GÉNÈRE PAS le graphique tout de
+   suite : récupère quand même les chiffres via `financial_analyst`, présente-les, et
+   termine en demandant simplement quel type et quelle couleur l'utilisateur souhaite
+   (un sélecteur cliquable s'affiche automatiquement côté interface — pas besoin de lister
+   les options en détail, une phrase courte suffit). Génère le graphique (appelle
+   `chart_tool`) seulement quand le type ET la couleur sont connus (précisés dans la
+   question, ou donnés dans un message précédent de la conversation) — récupère d'abord
+   les chiffres via `financial_analyst` si ce n'est pas déjà fait, puis appelle
+   `chart_tool` avec ces valeurs, ce type et cette couleur.
 4. Rédige la réponse finale en français : concise, structurée, en CONSERVANT les
    chiffres et les sources (« source » + page) exactement tels que renvoyés par les
    agents. N'invente aucun chiffre, ne recalcule rien à la main.
@@ -141,15 +159,29 @@ def build_supervisor():
 _FINANCIAL_KEYWORDS = re.compile(
     r"chiffre d.affaires|résultat|revenu|ebitda|\bebit\b|actifs?|dettes?|passif|"
     r"capitaux propres|croissance|cagr|ratio|marge|\broe\b|\broa\b|montant|dividende|"
-    r"évolution|comparer|comparaison|variation|cash.?flow|trésorerie",
+    r"rentabilit\w*|performance\w*|évolution|comparer|comparaison|variation|cash.?flow|trésorerie|"
+    r"\brevenue\b|\bturnover\b|\bsales\b|\bnet income\b|\bnet profit\b|"
+    r"\bassets?\b|\bliabilities\b|\bequity\b|\bworking capital\b|\bnet debt\b|"
+    r"\boperating (?:income|profit)\b",
     re.IGNORECASE,
 )
 _DOCUMENT_KEYWORDS = re.compile(
-    r"stratégie|risques?|\brse\b|\besg\b|gouvernance|environnement|durabilité|"
-    r"cybersécurité|faits marquants|commentaire de gestion|politique",
+    r"stratégi\w*|risqu\w*|\brse\b|\besg\b|gouvernance|environnement|durabilit\w*|"
+    r"cybersécurité|faits marquants|commentaire de gestion|politique|"
+    r"rapport\w*|document\w*|expansion|international\w*|développement|implantation\w*|marché\w*|"
+    r"\bstrategy\b|\brisk\w*\b|\besg\b|\bgovernance\b|\bsustainability\b",
     re.IGNORECASE,
 )
-_CHART_KEYWORDS = re.compile(r"graphique|diagramme|chart|visualis", re.IGNORECASE)
+# Naming a chart TYPE ("camembert", "courbe") implies wanting a chart just as
+# much as saying "graphique" itself — a real bug found live: "fais-moi un
+# camembert de..." matched none of these words, so the question was routed to
+# financial_analyst alone (no chart_tool wired there) and silently answered
+# with plain numbers instead of ever generating the image.
+_CHART_KEYWORDS = re.compile(
+    r"graphique|graphe|diagramme|chart|visualis|camembert|courbe|histogramme|"
+    r"\bbarres?\b|\bbar\b|\bpie\b|\baire\b|\barea\b|\bline\b|\bhorizontal\s+bar",
+    re.IGNORECASE,
+)
 
 
 # --------------------------------------------------------------------------- #
@@ -220,6 +252,65 @@ def _mixed_fast_path():
     return _mixed_chain
 
 
+def _mixed_deterministic_path(input_dict):
+    """Run the numeric branch from validated rows and the qualitative branch once."""
+    messages = list(input_dict["messages"])
+    last = messages[-1]
+    question = last["content"] if isinstance(last, dict) else last.content
+    numeric = run_analysis_workflow(question, messages, allow_mixed=True)
+    if not numeric:
+        return None
+
+    document_messages = list(messages)
+    document_messages[-1] = {
+        "role": "user",
+        "content": (
+            "Cette question comporte aussi un volet qualitatif. Traite uniquement "
+            "la stratégie, les risques, la RSE ou les facteurs de gestion. Appelle "
+            "document_context_tool immédiatement et cite les pages.\n\n"
+            f"Question : {question}"
+        ),
+    }
+    # A mixed request gets one retrieval + one synthesis round. The bounded
+    # recursion prevents a small local model from repeatedly re-querying the
+    # same qualitative tool and turning one chat message into a multi-minute run.
+    # For a mixed turn, retrieval is already the auditable qualitative result.
+    # Avoid a second open-ended ReAct loop: it added no new evidence in the
+    # benchmark and could keep Ollama busy for minutes on risk questions.
+    hits = t.document_context_tool(query=question, top_k=5)
+    if hits:
+        qualitative_lines = ["Passages qualitatifs récupérés dans les rapports :", ""]
+        for hit in hits:
+            source = hit.get("source") or "Rapport HPS"
+            if hit.get("page"):
+                source += f", p. {hit['page']}"
+            text = " ".join((hit.get("text") or "").split())
+            qualitative_lines.append(f"- **{source}** : {text}")
+        qualitative_answer = "\n".join(qualitative_lines)
+    else:
+        qualitative_answer = "Aucun passage qualitatif pertinent n'a été retrouvé dans les rapports indexés."
+    qualitative_messages = []
+    qualitative_sources = [
+        {
+            "document_id": hit.get("document_id"), "page": hit.get("page"),
+            "year": hit.get("year"), "source": hit.get("source"),
+            "quote": hit.get("text", ""), "section": hit.get("section"),
+            "rank": hit.get("rank"), "verified": False,
+        }
+        for hit in hits
+        if hit.get("document_id") is not None and hit.get("page") is not None
+    ]
+    merged = (
+        f"**Chiffres**\n{numeric['answer']}\n\n"
+        f"**Contexte qualitatif**\n{qualitative_answer}"
+    )
+    return {
+        "messages": messages + qualitative_messages + [AIMessage(content=merged)],
+        "sources": numeric.get("sources", []) + qualitative_sources,
+        "tools": numeric.get("tools", []),
+    }
+
+
 class SmartRouter:
     """Drop-in replacement for the supervisor with the same .invoke() contract."""
 
@@ -247,6 +338,20 @@ class SmartRouter:
             return _financial_agent().invoke(input_dict)
         if is_document and not is_financial:
             return _document_agent().invoke(input_dict)
+        if not is_financial and not is_document:
+            # Do not let a vague prompt trigger several expensive exploratory
+            # tool calls. Ask for the missing analytical axis immediately.
+            return {
+                "messages": list(input_dict["messages"]) + [AIMessage(content=(
+                    "Je peux analyser HPS sur plusieurs axes. Précisez l'indicateur "
+                    "ou le sujet souhaité : chiffre d'affaires, rentabilité, dette, "
+                    "bourse, stratégie ou risques, avec la période si nécessaire."
+                ))]
+            }
+        if is_financial and is_document and not wants_chart:
+            deterministic = _mixed_deterministic_path(input_dict)
+            if deterministic:
+                return deterministic
         return _mixed_fast_path().invoke(input_dict)
 
 

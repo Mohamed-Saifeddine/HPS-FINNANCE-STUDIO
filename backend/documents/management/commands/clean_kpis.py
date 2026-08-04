@@ -39,6 +39,13 @@ BANDS = {
     "liabilities": (10_000_000,  5_000_000_000),
     "equity":      (50_000_000,  2_000_000_000),
     "cash_flow":   (5_000_000,     500_000_000),
+    # Balance-sheet sub-posts use the same MAD scale as the totals.  Without
+    # explicit bounds, a value stated as 175.5 MMAD could be misread as
+    # 17.5 B MAD and still pass the generic default band.
+    "cash":        (1_000_000,    1_000_000_000),
+    "current_assets": (10_000_000, 5_000_000_000),
+    "current_liabilities": (10_000_000, 5_000_000_000),
+    "retained_earnings": (1_000_000, 2_000_000_000),
 }
 
 # Temporal-outlier thresholds, applied only AFTER the high-confidence deletes so the
@@ -84,7 +91,7 @@ class Command(BaseCommand):
         # the accepted value. Missing page/quote means the user cannot verify it
         # from the evidence panel or in the original PDF.
         for r in llm_rows:
-            if not r.source_text or r.page_reference is None:
+            if not r.source_text or r.page_reference is None or r.page_reference <= 0:
                 flagged[r.id] = "preuve incomplète (page/citation manquante)"
             elif not quote_confirms_value(float(r.value), r.source_text):
                 flagged[r.id] = "citation ne confirme pas la valeur"
@@ -125,6 +132,22 @@ class Command(BaseCommand):
             ]
             if not neigh:
                 continue  # no trustworthy reference -> leave the year untouched
+
+            # A genuine loss is expected to be far from a run of positive
+            # profits. Do not erase it just because a temporal median cannot
+            # represent a sign change.
+            if metric in {"net_income", "ebit"} and any(float(r.value) < 0 for r in grp):
+                continue
+
+            # Acquisitions and refinancing can create a real step change in
+            # financial debt. An explicitly labelled debt line is stronger
+            # evidence than a trend-based outlier rule.
+            if metric == "liabilities" and any(
+                re.search(r"dette|debt|emprunt|financing", (r.source_text or "").lower())
+                for r in grp
+            )
+                continue
+
             ref = _median(neigh)
             if ref <= 0:
                 continue
@@ -181,6 +204,14 @@ class Command(BaseCommand):
                 return "Total Passif = capitaux propres + dettes, pas liabilities"
             if "réserves" in glued or "reserves" in glued:
                 return "libellé de capitaux propres/réserves, pas liabilities"
+        if r.metric_name == "revenue":
+            # Found live: a 2023 "revenue" row was actually "Of which regular
+            # revenue & recurring revenue" — a SUBSET of total revenue, not the
+            # total — and the wrong (much lower) figure sat reliable=True for
+            # most of this session, silently distorting net_margin and every
+            # YoY comparison touching 2023.
+            if "ofwhich" in glued or "dont" in glued:
+                return "sous-ensemble (ex. revenus récurrents), pas le CA total"
         return None
 
     # --- output ------------------------------------------------------------- #

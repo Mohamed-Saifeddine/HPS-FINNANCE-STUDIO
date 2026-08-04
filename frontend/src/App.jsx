@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import Sidebar from './components/Sidebar.jsx'
+import HomePage from './pages/HomePage.jsx'
 import ChatPage from './pages/ChatPage.jsx'
 import DocumentsPage from './pages/DocumentsPage.jsx'
 import { fetchConversationDetail, fetchConversations } from './api.js'
 
 export default function App() {
-  const [view, setView] = useState('chat') // 'chat' | 'documents'
+  const [view, setView] = useState('home') // 'home' | 'chat' | 'documents'
   const [conversations, setConversations] = useState([])
   const [activeConversationId, setActiveConversationId] = useState(null)
   // Bumped on every "load this conversation" / "new conversation" action so
@@ -13,6 +14,15 @@ export default function App() {
   // reselected (loadedTurns alone wouldn't change identity in that case).
   const [loadKey, setLoadKey] = useState(0)
   const [loadedTurns, setLoadedTurns] = useState([])
+  // A chip clicked on Home needs to land as pre-filled text in Chat's composer
+  // — text alone can't signal "do this again" if the same chip is clicked
+  // twice in a row, so a counter rides along as the real change signal.
+  const [chatPrefill, setChatPrefill] = useState({ text: '', key: 0 })
+
+  function askFromHome(text) {
+    setChatPrefill({ text, key: chatPrefill.key + 1 })
+    setView('chat')
+  }
 
   const refreshConversations = useCallback(() => {
     fetchConversations().then((d) => setConversations(d.conversations)).catch(() => {})
@@ -57,17 +67,29 @@ export default function App() {
         onNewConversation={startNewConversation}
         onSelectConversation={openConversation}
       />
-      {view === 'chat'
-        ? (
-          <ChatPage
-            conversationId={activeConversationId}
-            loadedTurns={loadedTurns}
-            loadKey={loadKey}
-            onConversationStarted={handleConversationStarted}
-            onTurnCompleted={refreshConversations}
-          />
-        )
-        : <DocumentsPage />}
+      {/* Both pages stay mounted at all times — switching to Documents while a
+          question is generating used to unmount ChatPage entirely, which threw
+          away its in-flight request/state, so the answer came back to a
+          component that no longer existed and was silently lost. `display`
+          (not a conditional render) just shows/hides; `display: contents` on
+          the wrapper keeps ChatPage's own root as the real CSS Grid item, so
+          the two-column .app layout is unaffected. */}
+      <div style={{ display: view === 'home' ? 'contents' : 'none' }}>
+        <HomePage onAskQuestion={askFromHome} onNavigate={setView} />
+      </div>
+      <div style={{ display: view === 'chat' ? 'contents' : 'none' }}>
+        <ChatPage
+          conversationId={activeConversationId}
+          loadedTurns={loadedTurns}
+          loadKey={loadKey}
+          prefill={chatPrefill}
+          onConversationStarted={handleConversationStarted}
+          onTurnCompleted={refreshConversations}
+        />
+      </div>
+      <div style={{ display: view === 'documents' ? 'contents' : 'none' }}>
+        <DocumentsPage />
+      </div>
     </div>
   )
 }

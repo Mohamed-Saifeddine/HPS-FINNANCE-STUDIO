@@ -17,6 +17,11 @@ function dedupeSources(sources) {
   })
 }
 
+function sourceKey(source) {
+  if (!source) return null
+  return `${source.document_id}-${source.page}`
+}
+
 function RelevanceBadge({ rank, verified }) {
   return (
     <div className="evidence-badges">
@@ -35,7 +40,7 @@ function RelevanceBadge({ rank, verified }) {
 // The "Evidence Panel": a live PDF viewer bound to one cited source at a
 // time, with zoom + page navigation + a link to the full document, plus the
 // exact passage the agent used, highlighted like a marker.
-export default function EvidencePanel({ sources, onClose }) {
+export default function EvidencePanel({ sources, activeSourceKey, onClose }) {
   const items = useMemo(() => dedupeSources(sources), [sources])
   const [activeIndex, setActiveIndex] = useState(0)
   const [page, setPage] = useState(items[0]?.page)
@@ -45,6 +50,12 @@ export default function EvidencePanel({ sources, onClose }) {
   const [error, setError] = useState(null)
 
   const active = items[activeIndex]
+
+  useEffect(() => {
+    if (!activeSourceKey) return
+    const nextIndex = items.findIndex((item) => sourceKey(item) === activeSourceKey)
+    if (nextIndex >= 0) setActiveIndex(nextIndex)
+  }, [activeSourceKey, items])
 
   // Reset to the cited page + default zoom whenever the selected source changes.
   useEffect(() => {

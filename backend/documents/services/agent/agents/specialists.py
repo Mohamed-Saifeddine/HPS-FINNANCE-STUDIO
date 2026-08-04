@@ -45,7 +45,8 @@ def _llm():
     """
     return ChatOllama(model=MODEL, temperature=0, reasoning=False,
                       num_predict=640, num_ctx=16384, keep_alive="30m",
-                      base_url=OLLAMA_BASE_URL)
+                      base_url=OLLAMA_BASE_URL,
+                      client_kwargs={"timeout": 45.0})
 
 
 def _llm_on(base_url):
@@ -59,7 +60,7 @@ def _llm_on(base_url):
     per-request throughput from CPU/GPU contention."""
     return ChatOllama(model=MODEL, temperature=0, reasoning=False,
                       num_predict=640, num_ctx=16384, keep_alive="30m",
-                      base_url=base_url)
+                      base_url=base_url, client_kwargs={"timeout": 45.0})
 
 
 # --------------------------------------------------------------------------- #

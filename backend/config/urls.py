@@ -29,4 +29,5 @@ urlpatterns = [
     path('api/chart-image/<str:filename>', views.chart_image),  # PNG généré par chart_tool
     path('api/conversations', views.conversations_api),  # liste des conversations passées
     path('api/conversations/<int:conversation_id>', views.conversation_detail_api),  # détail d'une conversation
+    path('api/dashboard', views.dashboard_api),  # résumé KPI (base) + marché (bourse) pour l'Accueil
 ]

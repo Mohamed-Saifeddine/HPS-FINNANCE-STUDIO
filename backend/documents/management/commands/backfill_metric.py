@@ -101,7 +101,10 @@ _REJECT_PATTERNS = {
     "assets": [r"total\s*du\s*passif", r"total\s*passif", r"actif\s*circulant",
                r"current\s*assets", r"actif\s*immobilis[ée]", r"fixed\s*assets"],
     "equity": [r"total\s*du\s*passif", r"total\s*passif"],
-    "revenue": [],
+    # "Of which regular/recurring revenue" is a SUBSET of total revenue, not
+    # the total — found live in an already-written 2023 row (808.6M instead
+    # of the real ~1.19B), which silently distorted net_margin for that year.
+    "revenue": [r"of\s*which", r"\bdont\b"],
     # "perte" (loss): found live — a quote literally said "une perte nette
     # consolidée de KMAD 47 527" but the model returned +47,527,000, dropping
     # the negative sign. Rather than guess-correct the sign, reject and leave
@@ -240,7 +243,9 @@ class Command(BaseCommand):
             if isinstance(page, str):
                 digits = re.sub(r"\D", "", page)
                 page = int(digits) if digits else None
-            page = page or chunks[0]["page_number"]
+            # Some model responses use -1 to mean "unknown".  It is not a
+            # verifiable PDF page, so fall back to the retrieved chunk page.
+            page = page if isinstance(page, int) and page > 0 else chunks[0]["page_number"]
 
             self.stdout.write(self.style.SUCCESS(
                 f"  {doc.year} ({doc.language}) : {extracted['value']:,.0f} MAD "

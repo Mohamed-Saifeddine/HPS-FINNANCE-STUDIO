@@ -10,6 +10,7 @@ the React app; Django only exposes these endpoints. Meant for local use
 import hashlib
 import io
 import json
+import re
 import threading
 import time
 from pathlib import Path
@@ -17,9 +18,19 @@ from pathlib import Path
 from django.conf import settings
 from django.db.models import Count
 from django.http import HttpResponse, JsonResponse
+from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 
-from documents.models import AgentInteraction, Conversation, Document, ToolCall
+from documents.models import AgentInteraction, Conversation, Document, FinancialMetric, MarketData, ToolCall
+from documents.services.agent.analysis_workflow import run_analysis_workflow
+from documents.services.agent.agents.supervisor import _CHART_KEYWORDS
+from documents.services.agent.tools import (
+    _canonical_metric,
+    chart_tool as render_chart_tool,
+    financial_series_tool,
+    kpi_lookup,
+    market_data_tool,
+)
 
 # Django's dev server is threaded by default, and pypdfium2 (a thin wrapper
 # over the PDFium C library) isn't safe under concurrent access from multiple
@@ -30,6 +41,397 @@ from documents.models import AgentInteraction, Conversation, Document, ToolCall
 _pdfium_lock = threading.Lock()
 
 CHARTS_DIR = Path(settings.BASE_DIR).parent / "data" / "charts"
+_CHART_CHOICE_ANSWER_RE = re.compile(
+    r"(quel(?:le)?\s+(?:type|couleur)|quelle\s+couleur|souhaites-tu|souhaitez-vous).{0,80}"
+    r"(graphique|graphe|courbe|barres?|camembert|diagramme|couleur)",
+    re.IGNORECASE | re.DOTALL,
+)
+_MARKDOWN_CHART_RE = re.compile(r"!\[[^\]]*]\(/api/chart-image/[^)]+\)")
+_COLOR_WORDS_RE = re.compile(
+    r"\b(rouge|bleu|vert|orange|violet|gris|noir|jaune|turquoise)\b",
+    re.IGNORECASE,
+)
+
+
+def _chart_request_details(question):
+    q = (question or "").lower()
+    if not _CHART_KEYWORDS.search(q):
+        return None
+    if "horizont" in q:
+        chart_type = "bar_horizontal"
+    elif re.search(r"\b(courbe|ligne)\b", q):
+        chart_type = "line"
+    elif re.search(r"\b(camembert|pie)\b", q):
+        chart_type = "pie"
+    elif re.search(r"\baire\b", q):
+        chart_type = "area"
+    elif re.search(r"\bbarres?\b|\bhistogramme\b", q):
+        chart_type = "bar"
+    elif re.search(r"\b(graphe|graphique|diagramme|chart|visualis)", q):
+        chart_type = "bar"
+    else:
+        chart_type = None
+    colors = [match.group(1).lower() for match in _COLOR_WORDS_RE.finditer(q)]
+    return {
+        "chart_type": chart_type,
+        "colors": colors,
+        "color": colors[0] if colors else "rouge",
+    }
+
+
+def _parse_french_number(text):
+    cleaned = re.sub(r"[^\d,.\-]", "", text or "")
+    if not cleaned:
+        return None
+    # French display: "1 204,3" -> "1204.3". If both separators appear,
+    # dots are thousands and comma is decimal for the report tables.
+    if "," in cleaned:
+        cleaned = cleaned.replace(".", "").replace(",", ".")
+    try:
+        return float(cleaned)
+    except ValueError:
+        return None
+
+
+def _extract_series_from_history_table(input_messages):
+    """Recover labels/values from the immediately previous assistant table.
+
+    This is a guardrail for follow-ups like "transforme ce tableau en graphe".
+    The LLM sometimes fabricates an image URL instead of calling chart_tool; if
+    the previous answer already contains a simple markdown table, generating the
+    chart deterministically is safer than asking the model to try again.
+    """
+    # An old table about debt or revenue must never become the source for a new
+    # EBITDA chart follow-up.
+    previous_assistant = next(
+        (message for message in reversed(input_messages) if message.get("role") == "assistant"),
+        None,
+    )
+    for message in ([previous_assistant] if previous_assistant else []):
+        lines = [line.strip() for line in message.get("content", "").splitlines() if "|" in line]
+        rows = []
+        for line in lines:
+            cells = [cell.strip() for cell in line.strip("|").split("|")]
+            if len(cells) < 2 or all(re.fullmatch(r":?-{3,}:?", cell) for cell in cells):
+                continue
+            rows.append(cells)
+        if len(rows) < 2:
+            continue
+        data_rows = rows[1:]
+        labels, values = [], []
+        for row in data_rows:
+            value = _parse_french_number(row[1])
+            if value is None:
+                continue
+            labels.append(re.sub(r"[*_`]", "", row[0]).strip())
+            values.append(value)
+        if labels and len(labels) == len(values):
+            title = re.sub(r"[*_`]", "", rows[0][1] if len(rows[0]) > 1 else "Graphique").strip()
+            return {"labels": labels, "values": values, "title": title, "ylabel": title}
+    return None
+
+
+def _recover_chart_from_history(question, input_messages):
+    details = _chart_request_details(question)
+    if not details:
+        return None
+    series = _extract_series_from_history_table(input_messages)
+    if not series:
+        return None
+    chart = render_chart_tool(
+        chart_type=details["chart_type"],
+        labels=series["labels"],
+        values=series["values"],
+        title=series["title"],
+        ylabel=series["ylabel"],
+        color=details["color"],
+        colors=details["colors"] or None,
+    )
+    if chart.get("error"):
+        return None
+    return {
+        "answer": f"Voici le graphique généré à partir du tableau précédent :\n\n![Graphique]({chart['path']})",
+        "tool": {"name": "chart_tool", "args": {**details, **series}},
+        "series": series,
+    }
+
+
+_CHART_METRIC_LABELS = {
+    "revenue": "Chiffre d'affaires (MAD)",
+    "net_income": "Résultat net (MAD)",
+    "ebitda": "EBITDA (MAD)",
+    "ebit": "Résultat d'exploitation (MAD)",
+    "assets": "Total actif (MAD)",
+    "liabilities": "Dettes financières (MAD)",
+    "equity": "Capitaux propres (MAD)",
+    "net_debt": "Dette nette (MAD)",
+}
+
+_FAST_METRIC_LABELS = {
+    "revenue": "chiffre d'affaires",
+    "net_income": "résultat net",
+    "ebitda": "EBITDA",
+    "ebit": "résultat d'exploitation",
+    "depreciation_amortization": "dotations aux amortissements",
+    "assets": "total des actifs",
+    "liabilities": "dettes financières",
+    "equity": "capitaux propres",
+    "cash_flow": "flux de trésorerie",
+    "cash": "trésorerie disponible",
+    "current_assets": "actif circulant",
+    "current_liabilities": "passif circulant",
+    "retained_earnings": "réserves / report à nouveau",
+    "working_capital": "fonds de roulement",
+    "net_debt": "dette financière nette",
+    "roe": "ROE",
+    "roa": "ROA",
+    "operating_margin": "marge d'exploitation",
+    "net_margin": "marge nette",
+    "ebitda_margin": "marge EBITDA",
+}
+
+_PERCENT_METRICS = {"roe", "roa", "operating_margin", "net_margin", "ebitda_margin"}
+_ANALYSIS_KEYWORDS = re.compile(
+    r"\b(analyse|analyser|compare|comparer|comparaison|croissance|cagr|évolution|evolution|variation|vs)\b",
+    re.I,
+)
+_MARKET_KEYWORDS = re.compile(
+    r"\b(bourse|boursi[eè]re|cours|action|capitalisation|market cap|p/?e|per|eps|dividende|dividend|beta|52 semaines)\b",
+    re.I,
+)
+
+
+def _chart_years(question, metric_key):
+    """Resolve an explicit range or 'N latest years' without an LLM call."""
+    q = (question or "").lower()
+    range_match = re.search(
+        r"(?:entre|de)\s*(20\d{2})\s*(?:et|a|à|[-–])\s*(20\d{2})",
+        q,
+    )
+    if range_match:
+        first, last = map(int, range_match.groups())
+        if first <= last and last - first <= 30:
+            return list(range(first, last + 1))
+        return None
+
+    count_match = re.search(
+        r"\b(\d{1,2})\s+(?:derni\w+|ans?|ann\w+|exercices?)\b",
+        q,
+    )
+    if count_match:
+        count = int(count_match.group(1))
+        if not 1 <= count <= 20:
+            return None
+        available = list(
+            FinancialMetric.objects.filter(
+                metric_name=metric_key,
+                reliable=True,
+                extraction_method__in=[FinancialMetric.Method.LLM, FinancialMetric.Method.COMPUTED],
+            ).values_list("year", flat=True).distinct().order_by("-year")[:count]
+        )
+        return sorted(available)
+
+    explicit_year = re.search(r"\b(20\d{2})\b", q)
+    return [int(explicit_year.group(1))] if explicit_year else None
+
+
+def _format_chart_value(value):
+    millions = float(value) / 1_000_000
+    formatted = f"{millions:,.1f}".replace(",", " ").replace(".", ",")
+    return f"{formatted} M MAD"
+
+
+def _format_metric_value(metric_key, value):
+    if metric_key in _PERCENT_METRICS:
+        return f"{float(value):.1f}".replace(".", ",") + " %"
+    return _format_chart_value(value)
+
+
+def _chart_analysis_from_args(question, args):
+    labels = [str(label) for label in (args or {}).get("labels", [])]
+    raw_values = (args or {}).get("values", [])
+    if len(labels) < 2 or len(labels) != len(raw_values):
+        return ""
+    try:
+        values = [float(value) for value in raw_values]
+    except (TypeError, ValueError):
+        return ""
+    if not values or values[0] == 0:
+        return ""
+
+    metric_key = _canonical_metric(question) or _canonical_metric((args or {}).get("title", ""))
+    label = _FAST_METRIC_LABELS.get(metric_key, "indicateur")
+    first_label, last_label = labels[0], labels[-1]
+    first_value, last_value = values[0], values[-1]
+    absolute_change = last_value - first_value
+    total_growth = absolute_change / abs(first_value) * 100
+
+    year_labels = [int(label) for label in labels if re.fullmatch(r"20\d{2}", label)]
+    periods = (year_labels[-1] - year_labels[0]) if len(year_labels) == len(labels) else len(values) - 1
+    cagr = None
+    if periods > 0 and first_value > 0 and last_value > 0:
+        cagr = ((last_value / first_value) ** (1 / periods) - 1) * 100
+
+    peak_index = max(range(len(values)), key=values.__getitem__)
+    low_index = min(range(len(values)), key=values.__getitem__)
+    direction = "progresse" if absolute_change > 0 else "recule" if absolute_change < 0 else "reste stable"
+    growth_text = f"{total_growth:+.1f}".replace(".", ",")
+    change_text = _format_metric_value(metric_key, absolute_change)
+    cagr_text = f", avec un CAGR d'environ {cagr:.1f} %".replace(".", ",") if cagr is not None else ""
+
+    return (
+        f"\n\n**Analyse rapide :** le {label} {direction} entre {first_label} et {last_label}, "
+        f"passant de {_format_metric_value(metric_key, first_value)} à "
+        f"{_format_metric_value(metric_key, last_value)}. La variation totale est de "
+        f"{growth_text} %, soit {change_text}{cagr_text}. "
+        f"Le point haut de la période est {labels[peak_index]} "
+        f"({_format_metric_value(metric_key, values[peak_index])}) et le point bas est "
+        f"{labels[low_index]} ({_format_metric_value(metric_key, values[low_index])})."
+    )
+
+
+def _format_market_amount(value):
+    if value is None:
+        return "indisponible"
+    if abs(value) >= 1_000_000_000:
+        return f"{value / 1_000_000_000:.2f}".replace(".", ",") + " Md MAD"
+    if abs(value) >= 1_000_000:
+        return f"{value / 1_000_000:.1f}".replace(".", ",") + " M MAD"
+    return f"{value:,.2f}".replace(",", " ").replace(".", ",") + " MAD"
+
+
+def _fast_market_preflight(question):
+    # A market question that also asks for a chart belongs to the chart
+    # workflow; otherwise this factual snapshot would swallow the visualization
+    # request before market_data_tool + chart_tool can run.
+    if _CHART_KEYWORDS.search(question) or not _MARKET_KEYWORDS.search(question):
+        return None
+    data = market_data_tool()
+    if data.get("error"):
+        return {"answer": data["error"], "tool": {"name": "market_data_tool", "args": {}}, "sources": []}
+
+    price = f"{data['price']:.2f}".replace(".", ",")
+    cap = _format_market_amount(data.get("market_cap"))
+    pe = data.get("pe_ratio_computed") or data.get("pe_ratio_source")
+    pe_text = f"{pe:.2f}".replace(".", ",") if pe is not None else "indisponible"
+    dividend = data.get("dividend_yield_pct")
+    dividend_text = f"{dividend:.2f} %".replace(".", ",") if dividend is not None else "indisponible"
+    beta = data.get("beta")
+    beta_text = f"{beta:.2f}".replace(".", ",") if beta is not None else "indisponible"
+    low, high = data.get("week52_low"), data.get("week52_high")
+    range_text = (
+        f"{low:.0f}".replace(".", ",") + " - " + f"{high:.0f}".replace(".", ",") + " MAD"
+        if low is not None and high is not None else "indisponible"
+    )
+
+    reading = []
+    if pe is not None:
+        reading.append(
+            "Le PER est élevé, ce qui suggère une valorisation exigeante par rapport au résultat net."
+            if pe >= 30 else
+            "Le PER reste modéré par rapport au résultat net."
+        )
+    if dividend is not None:
+        reading.append(
+            "Le rendement du dividende est limité, donc le titre se lit davantage comme une valeur de croissance que comme une valeur de rendement."
+            if dividend < 2 else
+            "Le rendement du dividende apporte une composante de revenu intéressante."
+        )
+    if beta is not None and abs(beta) < 0.1:
+        reading.append("Le beta très proche de zéro doit être interprété avec prudence, probablement à cause d'une faible liquidité du titre.")
+
+    answer = (
+        "**Analyse boursière rapide de HPS :**\n\n"
+        f"| Indicateur | Valeur |\n"
+        f"|---|---:|\n"
+        f"| Cours | {price} {data.get('currency', 'MAD')} |\n"
+        f"| Capitalisation boursière | {cap} |\n"
+        f"| P/E / PER | {pe_text} |\n"
+        f"| EPS | {str(data.get('eps')).replace('.', ',') if data.get('eps') is not None else 'indisponible'} |\n"
+        f"| Rendement du dividende | {dividend_text} |\n"
+        f"| Beta | {beta_text} |\n"
+        f"| Fourchette 52 semaines | {range_text} |\n\n"
+        + " ".join(reading)
+        + f"\n\nSource : {data.get('source', 'source boursière')}, relevé du {data.get('scraped_at', '')}."
+    )
+    return {"answer": answer, "tool": {"name": "market_data_tool", "args": {}}, "sources": []}
+
+
+def _sources_from_series(series):
+    return [
+        {
+            "document_id": entry.get("document_id"),
+            "page": entry.get("page"),
+            "year": entry.get("year"),
+            "source": entry.get("source"),
+            "quote": entry.get("quote", ""),
+            "section": entry.get("section"),
+            "verified": bool(entry.get("verified")),
+        }
+        for entry in series
+        if entry.get("document_id") is not None and entry.get("page") is not None
+    ]
+
+
+def _chart_answer_from_series(series, metric_key):
+    title = _CHART_METRIC_LABELS.get(metric_key, "Donnée financière (MAD)")
+    lines = [
+        f"**Données disponibles pour {title} :**",
+        "",
+        f"| Année | {title} | Source |",
+        "|---:|---:|---|",
+    ]
+    for entry in series:
+        source = entry.get("source") or "Rapport HPS"
+        if entry.get("page"):
+            source += f", p. {entry['page']}"
+        lines.append(f"| {entry['year']} | {_format_chart_value(entry['value'])} | {source} |")
+    lines.extend(("", "Choisissez le type de graphique et une couleur pour chaque année."))
+    return "\n".join(lines)
+
+
+def _fast_metric_preflight(question):
+    """Answer simple one-year KPI questions from validated PostgreSQL rows.
+
+    This deliberately skips comparisons and qualitative questions; those still
+    go through the agent. The goal is to keep demo-critical factual questions
+    usable even when the LLM server is slow or temporarily unavailable.
+    """
+    if _CHART_KEYWORDS.search(question) or _ANALYSIS_KEYWORDS.search(question):
+        return None
+    metric_key = _canonical_metric(question)
+    years = _chart_years(question, metric_key) if metric_key else None
+    if not metric_key or not years or len(years) != 1:
+        return None
+
+    # A one-year factual lookup must never launch live extraction when the
+    # validated store has no row. Return an explicit absence immediately;
+    # ingestion/extraction belongs to a separate pipeline, not the chat turn.
+    series = kpi_lookup(metric_key, years)
+    if not series:
+        label = _FAST_METRIC_LABELS.get(metric_key, metric_key)
+        return {
+            "answer": f"Aucune donnée validée n'est disponible pour le {label} de HPS en {years[0]}.",
+            "tool": {"name": "financial_series_tool", "args": {"metric_description": question, "years": years}},
+            "sources": [],
+        }
+    entry = series[0]
+    year = entry.get("year") or years[0]
+    label = _FAST_METRIC_LABELS.get(metric_key, metric_key)
+    value = _format_metric_value(metric_key, entry["value"])
+    source = entry.get("source") or "Rapport HPS"
+    if entry.get("page"):
+        source += f", p. {entry['page']}"
+    return {
+        "answer": f"Le {label} de HPS en {year} était de **{value}**, selon le {source}.",
+        "tool": {"name": "financial_series_tool", "args": {"metric_description": question, "years": years}},
+        "sources": _sources_from_series(series),
+    }
+
+
+def _fast_chart_preflight(question, input_messages):
+    """Run the generic capability planner before invoking an LLM."""
+    return run_analysis_workflow(question, input_messages)
 
 
 def chart_image(request, filename):
@@ -128,14 +530,110 @@ def ask_api(request):
     # (see App.jsx::buildHistory) on every call, since the agent graph itself
     # is stateless across separate invoke()s. Only user/assistant roles are
     # trusted here; anything else is dropped rather than passed to the LLM.
+    raw_history = data.get("history") or []
     input_messages = [
         {"role": m.get("role"), "content": m.get("content")}
-        for m in (data.get("history") or [])
+        for m in raw_history
         if m.get("role") in ("user", "assistant") and m.get("content")
     ]
+    workflow_history = []
+    for m in raw_history:
+        if m.get("role") not in ("user", "assistant") or not m.get("content"):
+            continue
+        item = {"role": m["role"], "content": m["content"]}
+        if m["role"] == "assistant" and isinstance(m.get("sources"), list):
+            item["sources"] = m["sources"]
+        workflow_history.append(item)
     input_messages.append({"role": "user", "content": question})
 
     t0 = time.time()
+    fast_metric = _fast_metric_preflight(question)
+    if fast_metric:
+        elapsed = round(time.time() - t0, 1)
+        fast_tools = [fast_metric["tool"]]
+        interaction = AgentInteraction.objects.create(
+            conversation=conversation, question=question, model_name=kind,
+            final_answer=fast_metric["answer"], sources=fast_metric.get("sources", []),
+            elapsed_seconds=elapsed,
+        )
+        for step, tool_call in enumerate(fast_tools, start=1):
+            ToolCall.objects.create(
+                interaction=interaction,
+                tool_name=tool_call["name"],
+                tool_input=tool_call.get("args") or {},
+                step_order=step,
+            )
+        conversation.save()
+        return JsonResponse({
+            "answer": fast_metric["answer"],
+            "tools": fast_tools,
+            "sources": fast_metric.get("sources", []),
+            "elapsed": elapsed,
+            "conversation_id": conversation.id,
+            "chart_choice_needed": False,
+            "chart_series_count": 0,
+            "chart_series_labels": [],
+        })
+
+    fast_market = _fast_market_preflight(question)
+    if fast_market:
+        elapsed = round(time.time() - t0, 1)
+        fast_tools = [fast_market["tool"]]
+        interaction = AgentInteraction.objects.create(
+            conversation=conversation, question=question, model_name=kind,
+            final_answer=fast_market["answer"], sources=fast_market.get("sources", []),
+            elapsed_seconds=elapsed,
+        )
+        for step, tool_call in enumerate(fast_tools, start=1):
+            ToolCall.objects.create(
+                interaction=interaction,
+                tool_name=tool_call["name"],
+                tool_input=tool_call.get("args") or {},
+                step_order=step,
+            )
+        conversation.save()
+        return JsonResponse({
+            "answer": fast_market["answer"],
+            "tools": fast_tools,
+            "sources": fast_market.get("sources", []),
+            "elapsed": elapsed,
+            "conversation_id": conversation.id,
+            "chart_choice_needed": False,
+            "chart_series_count": 0,
+            "chart_series_labels": [],
+        })
+
+    fast_chart = _fast_chart_preflight(question, workflow_history)
+    if fast_chart:
+        elapsed = round(time.time() - t0, 1)
+        fast_tools = fast_chart.get("tools") or [fast_chart["tool"]]
+        fast_chart_generated = fast_chart["tool"]["name"] == "chart_tool"
+        fast_series = fast_chart.get("series") or {}
+        interaction = AgentInteraction.objects.create(
+            conversation=conversation, question=question, model_name=kind,
+            final_answer=fast_chart["answer"], sources=fast_chart.get("sources", []),
+            elapsed_seconds=elapsed,
+        )
+        for step, tool_call in enumerate(fast_tools, start=1):
+            ToolCall.objects.create(
+                interaction=interaction,
+                tool_name=tool_call["name"],
+                tool_input=tool_call.get("args") or {},
+                step_order=step,
+            )
+        conversation.save()
+        return JsonResponse({
+            "answer": fast_chart["answer"],
+            "tools": fast_tools,
+            "sources": fast_chart.get("sources", []),
+            "elapsed": elapsed,
+            "conversation_id": conversation.id,
+            "chart_choice_needed": fast_chart.get("chart_choice_needed", not fast_chart_generated),
+            "chart_series_count": len(fast_series.get("labels", [])),
+            "chart_series_labels": fast_series.get("labels", []),
+            "workflow": fast_chart.get("workflow"),
+        })
+
     try:
         result = _get_agent(kind).invoke({"messages": input_messages})
     except Exception as exc:  # surface any agent error to the page instead of a 500
@@ -148,7 +646,41 @@ def ask_api(request):
         for tc in (getattr(m, "tool_calls", None) or [])
     ]
     final_answer = messages[-1].content
+    chart_generated = any(t["name"] == "chart_tool" for t in tools)
+    has_fake_chart_markdown = bool(_MARKDOWN_CHART_RE.search(final_answer or "")) and not chart_generated
+    recovered_series = None
+    if not chart_generated and (has_fake_chart_markdown or _CHART_KEYWORDS.search(question)):
+        recovered = _recover_chart_from_history(question, input_messages)
+        if recovered:
+            final_answer = recovered["answer"]
+            tools.append(recovered["tool"])
+            chart_generated = True
+            recovered_series = recovered.get("series")
+    if chart_generated and _ANALYSIS_KEYWORDS.search(question):
+        chart_args = next((t.get("args") or {} for t in tools if t.get("name") == "chart_tool"), None)
+        analysis = _chart_analysis_from_args(question, chart_args)
+        if analysis and "Analyse rapide" not in (final_answer or ""):
+            final_answer = f"{final_answer}{analysis}"
+    # Detected from the actual tool trace rather than asking the LLM to emit an
+    # exact literal tag: tested live, the 9B model reliably ASKS for chart
+    # type/color in prose (as instructed) but never reliably appends a fixed
+    # marker string — a known small-model weakness for verbatim output. A
+    # chart was requested and never actually generated this turn iff the
+    # question names a chart and no chart_tool call is in the trace.
+    chart_choice_needed = not chart_generated and (
+        bool(_CHART_KEYWORDS.search(question)) or bool(_CHART_CHOICE_ANSWER_RE.search(final_answer))
+    )
+    if chart_choice_needed:
+        recovered_series = recovered_series or _extract_series_from_history_table(
+            input_messages + [{"role": "assistant", "content": final_answer}]
+        )
     sources = _extract_sources(messages)
+    sources.extend(result.get("sources", []))
+    sources = list({
+        (source.get("document_id"), source.get("page"), source.get("quote", "")): source
+        for source in sources
+    }.values())
+    tools.extend(result.get("tools", []))
     elapsed = round(time.time() - t0, 1)
 
     # Journal this call the same way the ask/ask_multi CLI commands do (see
@@ -175,6 +707,9 @@ def ask_api(request):
         "sources": sources,
         "elapsed": elapsed,
         "conversation_id": conversation.id,
+        "chart_choice_needed": chart_choice_needed,
+        "chart_series_count": len((recovered_series or {}).get("labels", [])),
+        "chart_series_labels": (recovered_series or {}).get("labels", []),
     })
 
 
@@ -400,3 +935,139 @@ def document_preview(request):
     response["X-Total-Pages"] = str(total_pages)
     response["Access-Control-Expose-Headers"] = "X-Total-Pages"
     return response
+
+
+_DOC_TYPE_LABELS = {
+    "annual_report": "Rapports annuels",
+    "interim_report": "Rapports semestriels",
+    "esg_report": "Rapports ESG",
+    "quarterly_release": "Communiqués",
+    "earnings_presentation": "Présentations",
+}
+_SOURCE_USAGE_LABELS = [
+    ("annual_report", "Rapports annuels"),
+    ("interim_report", "Rapports semestriels"),
+    ("esg_report", "Rapports ESG"),
+    ("quarterly_release", "Communiqués"),
+    ("earnings_presentation", "Présentations"),
+]
+
+
+def dashboard_api(request):
+    """Summary data for the Accueil page: real KPIs (base) + real market data
+    (bourse), kept clearly separate — never a figure computed by mixing the two
+    without saying so. GET /api/dashboard
+
+    Every number here is either read straight from FinancialMetric (already
+    validated by clean_kpis.py) or from the latest MarketData snapshot — none
+    of it is invented for the sake of filling a dashboard card.
+    """
+    # --- Revenue series, last 5 years with a reliable figure --- #
+    revenue_years = sorted({
+        y for y in FinancialMetric.objects
+        .filter(metric_name="revenue", reliable=True,
+                extraction_method__in=[FinancialMetric.Method.LLM, FinancialMetric.Method.COMPUTED])
+        .values_list("year", flat=True)
+    })[-5:]
+    revenue_rows = kpi_lookup("revenue", revenue_years)
+    revenue_series = [{"year": r["year"], "value": r["value"]} for r in revenue_rows]
+
+    # --- Latest-year KPIs with a YoY delta against the prior year --- #
+    def _kpi_with_delta(metric):
+        rows = {r["year"]: r["value"] for r in kpi_lookup(metric, list(range(2015, 2027)))}
+        if not rows:
+            return None
+        latest_year = max(rows)
+        prev_year = max((y for y in rows if y < latest_year), default=None)
+        entry = {"year": latest_year, "value": rows[latest_year]}
+        if prev_year is not None and rows[prev_year]:
+            entry["prev_year"] = prev_year
+            entry["yoy_pct"] = round((rows[latest_year] - rows[prev_year]) / abs(rows[prev_year]) * 100, 1)
+        return entry
+
+    kpis = {
+        "revenue": _kpi_with_delta("revenue"),
+        "net_income": _kpi_with_delta("net_income"),
+        "net_margin": _kpi_with_delta("net_margin"),
+    }
+
+    # --- Market snapshot + a REAL day-over-day change, only if we actually
+    # have two snapshots far enough apart — never a fabricated trend. --- #
+    market = None
+    latest_md = MarketData.objects.first()
+    if latest_md:
+        market = {
+            "price": float(latest_md.price),
+            "currency": latest_md.currency,
+            "pe_ratio": float(latest_md.pe_ratio) if latest_md.pe_ratio is not None else None,
+            "dividend_yield_pct": float(latest_md.dividend_yield_pct) if latest_md.dividend_yield_pct is not None else None,
+            "week52_low": float(latest_md.week52_low) if latest_md.week52_low is not None else None,
+            "week52_high": float(latest_md.week52_high) if latest_md.week52_high is not None else None,
+            "scraped_at": latest_md.scraped_at.isoformat(),
+            "change_pct": None,
+            "history_points": MarketData.objects.count(),
+        }
+        day_old = MarketData.objects.filter(
+            scraped_at__lte=latest_md.scraped_at - timezone.timedelta(hours=20)
+        ).first()
+        if day_old and float(day_old.price):
+            market["change_pct"] = round((float(latest_md.price) - float(day_old.price)) / float(day_old.price) * 100, 2)
+
+    # --- Document counts, grouped the same way the "sources" strip shows them --- #
+    counts = dict(Document.objects.values_list("document_type").annotate(n=Count("id")))
+    sources = {
+        _DOC_TYPE_LABELS.get(k, k): v for k, v in counts.items() if k in _DOC_TYPE_LABELS
+    }
+    sources["Autres documents"] = sum(v for k, v in counts.items() if k not in _DOC_TYPE_LABELS)
+
+    # --- Source usage in actual answers: count cited source pages stored by
+    # ask_api::_extract_sources, grouped by the cited Document type. This makes
+    # the donut an audit signal, not a fake business-segment split.
+    source_usage_counts = {label: 0 for _, label in _SOURCE_USAGE_LABELS}
+    source_usage_counts["Autres documents"] = 0
+    cited_pairs = set()
+    for interaction_sources in AgentInteraction.objects.exclude(sources__isnull=True).values_list("sources", flat=True):
+        if not isinstance(interaction_sources, list):
+            continue
+        for source in interaction_sources:
+            if not isinstance(source, dict):
+                continue
+            doc_id, page = source.get("document_id"), source.get("page")
+            if doc_id is None or page is None:
+                continue
+            cited_pairs.add((doc_id, page))
+    if cited_pairs:
+        documents_by_id = {
+            d.id: d.document_type
+            for d in Document.objects.filter(id__in={doc_id for doc_id, _ in cited_pairs})
+        }
+        for doc_id, _page in cited_pairs:
+            label = _DOC_TYPE_LABELS.get(documents_by_id.get(doc_id), "Autres documents")
+            source_usage_counts[label] = source_usage_counts.get(label, 0) + 1
+    answer_source_usage = [
+        {"label": label, "value": count}
+        for _key, label in _SOURCE_USAGE_LABELS
+        if (count := source_usage_counts.get(label, 0)) > 0
+    ]
+    other_count = source_usage_counts.get("Autres documents", 0)
+    if other_count:
+        answer_source_usage.append({"label": "Autres documents", "value": other_count})
+
+    # Chronological price series for the sparkline — only the REAL snapshots
+    # we already have; capped at 30 so the payload stays small once the
+    # launchd cron has built up months of history.
+    price_history = list(reversed(list(
+        MarketData.objects.order_by("-scraped_at").values_list("price", flat=True)[:30]
+    )))
+    price_history = [float(p) for p in price_history]
+
+    return JsonResponse({
+        "revenue_series": revenue_series,
+        "kpis": kpis,
+        "market": market,
+        "price_history": price_history,
+        "sources": sources,
+        "answer_source_usage": answer_source_usage,
+        "total_documents": Document.objects.count(),
+        "total_chunks_note": None,  # not tracked in PostgreSQL; Qdrant-side count, omitted rather than guessed
+    })

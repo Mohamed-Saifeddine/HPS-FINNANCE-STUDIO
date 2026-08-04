@@ -46,6 +46,14 @@ export function documentFileUrl(documentId, page) {
   return page ? `${base}#page=${page}` : base
 }
 
+// Accueil page summary: real KPIs (base) + real market snapshot (bourse),
+// kept as separate fields — see documents/views.py::dashboard_api.
+export async function fetchDashboard() {
+  const res = await fetch('/api/dashboard')
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  return res.json()
+}
+
 // Real document catalogue + Qdrant vectorization status — see documents/views.py::documents_api.
 export async function fetchDocuments() {
   const res = await fetch('/api/documents')

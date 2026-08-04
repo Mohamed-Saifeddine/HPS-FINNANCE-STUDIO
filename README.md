@@ -247,6 +247,59 @@ System prompt durci : recopie exacte des chiffres, citations obligatoires, devis
 interdiction d'inventer. Chaque exécution est journalisée (AgentInteraction / ToolCall).
 Testé et fonctionnel sur : questions qualitatives (RSE), chiffre unique (CA 2024).
 
+### 5.8 Valorisation — `valuation_tool` + backfill des indicateurs de bilan
+`market_data_tool` répond aux questions purement boursières (cours, capi, P/E,
+dividende) ; `valuation_tool` combine le bilan (rapports) avec la capitalisation
+actuelle pour calculer **EV/EBITDA** et le **score Altman Z**. Chaque champ null
+est accompagné d'un `_note` qui explique précisément ce qui manque (typiquement
+`retained_earnings` pour le Z-score), plutôt que de renvoyer une approximation.
+
+Pour rendre ces calculs possibles, `backfill_metric.py` a extrait indicateur par
+indicateur les nouveaux postes de bilan nécessaires : `cash`, `current_assets`,
+`current_liabilities`, `retained_earnings`, `net_debt` (calculé), `working_capital`
+(calculé) — chacun avec sa propre recherche + prompt ciblé, ses règles de rejet
+anti-piège écrites au fur et à mesure des erreurs trouvées (bugs #15-22 puis
+#23-28 ci-dessous).
+
+### 5.9 Architecture distribuée (optionnelle)
+Ollama (qwen3.5:9b + bge-m3) peut tourner sur une autre machine du LAN via la
+variable d'environnement `OLLAMA_BASE_URL` — configurée dans `backend/.env`.
+Sur la machine cible : `setx OLLAMA_HOST 0.0.0.0` (Windows) puis `ollama serve`,
+et ouvrir le port 11434 dans le pare-feu. Testé en vrai avec un Ryzen 9 5900X +
+RTX 4060 (32 Go) : quelques millisecondes de réseau au-dessus de `localhost`
+en LAN, largement compensées par la fin des plantages mémoire côté Mac (Docker
+et Ollama se battaient pour la RAM). Chaque `ChatOllama(base_url=...)` du code
+lit ce même token, donc un seul changement de config bascule tout le pipeline.
+
+### 5.10 Scraping planifié — `scripts/scrape_market_data_cron.sh`
+Un agent `launchd` (macOS, préféré à `crontab` qui exige un accès disque
+complet) lance `scrape_market_data` toutes les heures, survit aux redémarrages
+(`RunAtLoad: true`). Chaque exécution ajoute une nouvelle ligne `MarketData`
+(jamais d'écrasement) : c'est ce qui construit l'historique de prix nécessaire
+à une vraie variation jour/jour et à la mini-courbe de la page d'accueil.
+Fichier `plist` généré à la volée puis chargé via `launchctl load`.
+
+### 5.11 Frontend — page d'accueil + graphiques interactifs
+- **Page d'accueil** (`pages/HomePage.jsx` + `HomePage.css`) — dashboard qui
+  agrège l'endpoint `/api/dashboard` (KPI + marché + sources). Design minimaliste
+  type Linear/Stripe : police Inter locale (`@fontsource-variable/inter`),
+  palette rouge/orange/jaune stricte, thème clair/sombre commuté sur
+  `data-theme` du `<html>` (persisté en `localStorage`). CSS scopé sous
+  `.home-page` pour ne pas polluer les autres pages.
+- **Sélecteur de graphique** — quand une question demande un graphique sans
+  préciser le type/couleur, un composant `ChartPicker` (cartes avec aperçu
+  SVG) apparaît sous la réponse ; le choix envoie automatiquement un message
+  de suivi. La détection "il faut choisir" se fait **côté backend sur les
+  vrais appels d'outils** (`views.py::ask_api`), pas sur une balise texte —
+  le modèle 9B n'émet pas de marqueur littéral de façon fiable.
+- **Graphiques** — 5 types (barres, barres horizontales, courbe, camembert,
+  aire), 9 couleurs nommées. Barres et camembert utilisent une rotation de
+  palette (une couleur par catégorie) plutôt qu'une couleur unique ; le texte
+  à l'intérieur d'une part choisit noir ou blanc automatiquement selon la
+  luminosité de cette part (formule WCAG).
+- **Lightbox** — clic sur un graphique = agrandissement plein écran, clic
+  droit natif pour télécharger. Fermeture par clic hors image ou touche Échap.
+
 ---
 
 ## 6. Installation & démarrage
@@ -298,6 +351,18 @@ runserver` → http://127.0.0.1:8000/admin/
 | `python manage.py build_benchmark [--clear] [--min-year N]` | Construire le benchmark QA |
 | `python manage.py evaluate --retriever hybrid\|advanced [--search-all] [--targeted]` | Précision retrieval |
 | `python manage.py evaluate_answers [--sample N]` | Answer accuracy bout-en-bout |
+
+**Endpoints API supplémentaires** :
+| Endpoint | Rôle |
+|---|---|
+| `GET /api/dashboard` | Résumé KPI (rapports) + snapshot marché (bourse) + comptages de sources — consommé par la page d'accueil (`HomePage.jsx`). Sépare strictement base/bourse : jamais un chiffre qui mélange les deux sources sans le dire. |
+
+**Scraping planifié (macOS)** : agent `launchd` chargé via
+```
+launchctl load ~/Library/LaunchAgents/com.hps.scrape-market-data.plist
+```
+Un nouveau `MarketData` est créé toutes les heures, `RunAtLoad: true` (survit
+aux redémarrages du Mac). Voir §5.10.
 
 ---
 
@@ -436,6 +501,58 @@ que l'extraction "avait l'air plausible" :
     cette seule métadonnée manquante → repli sur la page du chunk source
     (même logique que `financial_series_tool`).
 
+### 🐛 Bugs trouvés pendant l'extension EV/EBITDA + Z-score et la construction de l'Accueil
+23. **CA 2023 faux depuis le début du projet** (808,6 M au lieu de 1,19 Md) :
+    la citation extraite disait littéralement *"of which regular revenue &
+    recurring revenue"* — un **sous-ensemble** du CA total, jamais le total.
+    Distordait silencieusement la marge nette 2023 (12,36% affiché → vraie
+    valeur 8,39%) et toute comparaison year-over-year touchant 2023.
+    Corrigé + règle générale ajoutée dans `clean_kpis.py` (`ofwhich`/`dont`
+    sur les lignes `revenue`) et dans `backfill_metric.py`.
+24. **Bug de routage `_METRIC_KEYWORDS`** (répétition du bug historique) :
+    les nouveaux indicateurs `cash`, `working_capital`, `current_assets`,
+    `retained_earnings`, `net_debt` n'étaient dans aucune liste de mots-clés
+    de routage, donc "trésorerie disponible en 2022" ou "fonds de roulement"
+    tombaient dans la mauvaise branche. Aussi, "actif circulant" et "passif
+    circulant" devaient précéder "actif"/"passif" dans la liste (règle
+    substring-first déjà documentée). Corrigé.
+25. **ROE 2024 renvoyait un texte d'intention au lieu d'un chiffre**
+    (reproductible 3/3) : l'agent expliquait la formule du ROE en prose au
+    lieu d'appeler l'outil. Prompt renforcé : interdiction explicite
+    d'expliquer une formule de ratio, appel direct à `financial_series_tool`
+    qui renvoie le ratio déjà calculé.
+26. **"Produits d'Exploitation" confondu avec "Résultat d'Exploitation"**
+    pour EBIT : 728M et 1,19Md cités comme EBIT alors que l'historique
+    tourne à 30-150M → rejet dans `backfill_metric.py`.
+27. **Régression React `submit()`** : le bouton "Demander" passait l'événement
+    de clic comme premier argument à la fonction, qui tentait `.trim()` sur un
+    `MouseEvent`. Cassait toute soumission de question, y compris depuis le
+    Chat. Trouvé en testant l'app dans un vrai navigateur (Playwright), pas
+    en lisant le code.
+28. **`ChatPage` démonté à la navigation** : passer de Chat à Documents
+    pendant qu'une réponse générait détruisait l'état du composant, la
+    réponse arrivait à un composant inexistant et était silencieusement
+    perdue. Corrigé : les deux pages restent montées en permanence, seul
+    `display` change (`none`/`contents`).
+29. **Cache Docker/Ollama saturant la mémoire du Mac** (24 Go) — cause racine
+    de nombreuses tâches tuées par le système au fil de la session. Résolu
+    par l'architecture distribuée (§5.9) : Ollama tourne sur un desktop
+    dédié via `OLLAMA_BASE_URL`, plus aucune contention mémoire côté Mac.
+
+### 🐛 Bugs trouvés en construisant la page d'accueil
+30. **`.home-page { max-width: 1240px }` résiduel** de l'ancien design encore
+    présent dans `App.css` après le redesign : contraignait le contenu à
+    ~1170px même sur un écran ultra-large de 2560px, laissant ~1000px de
+    vide à droite. Trouvé en mesurant la chaîne DOM avec Playwright (pas
+    à l'œil). Ancien bloc CSS entièrement supprimé, tout le style Home
+    isolé dans `HomePage.css` scopé sous `.home-page`.
+31. **Balise `[[CHART_CHOICE_NEEDED]]` jamais émise de façon fiable** par
+    qwen3.5:9b (0/3 essais) malgré l'instruction explicite dans le prompt —
+    faiblesse connue des petits modèles pour du texte littéral. Remplacée
+    par une détection **côté code** basée sur les vrais appels d'outils
+    (`views.py::ask_api` : chart demandé + aucun `chart_tool` appelé =
+    afficher le sélecteur).
+
 ---
 
 ## 10. Roadmap
@@ -448,12 +565,15 @@ que l'extraction "avait l'air plausible" :
       Couverture largement améliorée, pas totale (années sans valeur certaine
       laissées vides intentionnellement).
 - [x] Interface de chat (frontend React — sources, preview PDF, conversations)
-- [ ] Mise à jour automatique (scraper planifié via cron)
+- [x] **Page d'accueil** (`HomePage.jsx`) — dashboard KPI+marché+sources,
+      thème clair/sombre, Inter local, palette rouge/orange/jaune stricte (§5.11)
+- [x] **Mise à jour automatique du scraping boursier** (launchd, horaire, §5.10)
 - [x] Documentation technique (ce README + artifact d'architecture)
-- [ ] **EV/EBITDA + score Altman Z** — bloqués : il manque encore la trésorerie,
-      le fonds de roulement (actif circulant − passif circulant) et les réserves
-      comme indicateurs extraits (`liabilities` actuel = dette financière brute,
-      pas nette). Prochaine étape de backfill ciblé.
+- [x] **EV/EBITDA disponible** (§5.8) — via extraction ciblée de `cash`,
+      `current_assets`, `current_liabilities` + calculs `net_debt` et
+      `working_capital`. **Z-score toujours partiel** : `retained_earnings`
+      isolé dans seulement 2 rapports, aucune année ne réunit encore les 7
+      composants requis — l'outil dit précisément quoi manque plutôt qu'approximer.
 
 **P2 — multi-agent (en cours) :**
 - [x] Orchestrateur superviseur (LangGraph, specialists-as-tools) + Financial Agent +
@@ -461,6 +581,9 @@ que l'extraction "avait l'air plausible" :
 - [x] Outil composite `compare_metric_tool` (verrouille le chemin multi-années fiable)
 - [x] Donnée de marché boursière (`market_data_tool`, scraping stockanalysis.com) —
       P/E, capitalisation, beta, dividende (§5.6)
+- [x] **`valuation_tool` (EV/EBITDA + Z-score)** (§5.8)
+- [x] **Architecture distribuée** — Ollama sur machine dédiée via `OLLAMA_BASE_URL` (§5.9)
+- [x] **Graphiques interactifs** — sélecteur type+couleur, 5 types, lightbox (§5.11)
 - [ ] Comparer answer accuracy agent unique vs multi-agent sur benchmark nettoyé
 - [x] MMR + re-ranking dans le retriever (`search_advanced`)
 - [ ] Vision Agent (qwen2.5vl pour les diagrammes)

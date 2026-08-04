@@ -21,6 +21,7 @@ import requests
 
 matplotlib.use("Agg")  # headless backend: render to file, no GUI window
 import matplotlib.pyplot as plt
+from matplotlib.ticker import FuncFormatter
 
 from django.conf import settings
 
@@ -232,7 +233,7 @@ _METRIC_KEYWORDS = [
     # "trésorerie" alone is a BALANCE (cash on hand) in everyday French finance
     # usage — only "flux de trésorerie" is the FLOW. These flow-specific phrases
     # must come first, or "trésorerie" would swallow them via substring match.
-    ("flux de trésorerie", "cash_flow"), ("cash flow", "cash_flow"),
+    ("flux de trésorerie", "cash_flow"), ("cash-flow", "cash_flow"), ("cash flow", "cash_flow"),
     ("trésorerie disponible", "cash"), ("disponibilités", "cash"), ("trésorerie", "cash"),
     # --- absolute metrics ---
     ("chiffre d'affaires", "revenue"), ("chiffres d'affaires", "revenue"),
@@ -243,6 +244,16 @@ _METRIC_KEYWORDS = [
     ("capitaux propres", "equity"), ("fonds propres", "equity"),
     ("total des actifs", "assets"), ("total actif", "assets"), ("actifs", "assets"), ("actif", "assets"),
     ("total des dettes", "liabilities"), ("dettes", "liabilities"), ("passif", "liabilities"),
+    # English aliases keep the same canonical store usable by the multilingual
+    # chart/parser path instead of falling back to a free-form LLM answer.
+    ("net income", "net_income"), ("turnover", "revenue"), ("revenue", "revenue"),
+    ("sales", "revenue"),
+    ("net profit", "net_income"),
+    ("cash flow", "cash_flow"), ("cashflow", "cash_flow"),
+    ("net debt", "net_debt"), ("working capital", "working_capital"),
+    ("current assets", "current_assets"), ("current liabilities", "current_liabilities"),
+    ("assets", "assets"), ("liabilities", "liabilities"), ("equity", "equity"),
+    ("operating income", "ebit"), ("operating profit", "ebit"),
 ]
 
 
@@ -516,33 +527,164 @@ def calculator_tool(operation, values, periods=None):
 # --------------------------------------------------------------------------- #
 # 4. chart_tool — render a chart to a PNG file, return its path
 # --------------------------------------------------------------------------- #
-def chart_tool(chart_type, labels, values, title="", ylabel=""):
+_DEFAULT_CHART_COLOR = "#c8102e"  # HPS red
+
+# Named colors the user can ask for in plain French, mapped to real hex values —
+# so "je veux un graphique bleu" resolves to something deliberate, not whatever
+# matplotlib's default "blue" happens to be.
+_NAMED_COLORS = {
+    "rouge": "#c8102e", "bleu": "#1f4c73", "vert": "#2b7a4b", "orange": "#d9822b",
+    "violet": "#6b4ba1", "gris": "#5a6270", "noir": "#14171b", "jaune": "#d4a017",
+    "turquoise": "#1f9d8a",
+}
+_HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+# A qualitative palette for multi-slice charts (pie) when only one color is
+# given — a pie in a single flat color would just be an unreadable blob.
+_PALETTE = ["#c8102e", "#1f4c73", "#2b7a4b", "#d9822b", "#6b4ba1", "#d4a017", "#1f9d8a", "#5a6270"]
+
+
+def _resolve_color(color):
+    """Accepts a hex string ('#1f4c73'), a French color name ('bleu'), or None."""
+    if not color:
+        return _DEFAULT_CHART_COLOR
+    color = color.strip().lower()
+    if _HEX_RE.match(color):
+        return color
+    return _NAMED_COLORS.get(color, _DEFAULT_CHART_COLOR)
+
+
+def _ink_for(hex_color):
+    """White or near-black text, whichever clears contrast against hex_color.
+
+    A label drawn INSIDE a colored fill is the one case where text can't just
+    use a fixed ink token — picking one color for every slice left percentages
+    unreadable on the darker slots (navy, purple) while a fixed white would in
+    turn fail on the lighter ones (yellow, orange). Relative luminance (WCAG
+    formula) decides per-slice instead of guessing one answer for all of them.
+    """
+    r, g, b = (int(hex_color[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    channel = lambda c: c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+    luminance = 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
+    return "#14171b" if luminance > 0.42 else "#ffffff"
+
+
+def _rotated_palette(lead_color, n):
+    """n colors from the shared palette, starting at lead_color if it's in it.
+
+    Used for bar/pie: each bar or slice is a distinct category, so one flat
+    color would make them indistinguishable — but the user's color choice
+    should still be respected as WHERE the palette starts, not discarded.
+    """
+    start = _PALETTE.index(lead_color) if lead_color in _PALETTE else 0
+    rotated = _PALETTE[start:] + _PALETTE[:start]
+    return [rotated[i % len(rotated)] for i in range(n)]
+
+
+def chart_tool(chart_type, labels, values, title="", ylabel="", color=None, colors=None):
     """Generate a chart image from labels + values and save it to disk.
 
-    chart_type: 'bar' or 'line'. labels: x-axis (e.g. years). values: y-axis.
+    chart_type: 'bar', 'bar_horizontal', 'line', 'pie', or 'area'. labels:
+    x-axis (e.g. years) or pie slice names — for 'bar_horizontal', long
+    category names (e.g. document titles) read better than on a vertical axis.
+    values: y-axis or pie slice sizes. color: hex ('#1f4c73') or a French
+    color name ('bleu', 'vert', 'orange'...) — defaults to HPS red if omitted
+    or unrecognized. For bars and pie, `colors` may provide one color per value;
+    when absent, bars stay flat and pie uses a readable rotated palette.
     Returns {path} to the saved PNG, or {error}.
     """
     if len(labels) != len(values):
         return {"error": "labels and values must have the same length"}
+    if chart_type not in ("bar", "bar_horizontal", "line", "pie", "area"):
+        return {"error": f"chart_type inconnu : '{chart_type}' (attendu : bar, bar_horizontal, line, pie, area)"}
 
+    resolved_color = _resolve_color(color)
+    requested_colors = [_resolve_color(c) for c in (colors or [])]
     CHARTS_DIR.mkdir(parents=True, exist_ok=True)
-    fig, ax = plt.subplots(figsize=(8, 4.5))
+    fig, ax = plt.subplots(figsize=(8.6, 4.8), facecolor="#ffffff")
+    ax.set_facecolor("#ffffff")
     labels = [str(l) for l in labels]
     values = [float(v) for v in values]
 
-    if chart_type == "line":
-        ax.plot(labels, values, marker="o", color="#c8102e")
-    else:
-        ax.bar(labels, values, color="#c8102e")
+    _INK = "#14171b"
+    _GRID = "#d9dde3"
 
-    ax.set_title(title)
-    ax.set_ylabel(ylabel)
-    ax.grid(axis="y", alpha=0.3)
+    def _number_formatter(max_value):
+        if max_value >= 1_000_000_000:
+            return FuncFormatter(lambda x, _pos: f"{x / 1_000_000_000:.1f} Md")
+        if max_value >= 1_000_000:
+            return FuncFormatter(lambda x, _pos: f"{x / 1_000_000:.0f} M")
+        if max_value >= 1_000:
+            return FuncFormatter(lambda x, _pos: f"{x / 1_000:.0f} k")
+        return FuncFormatter(lambda x, _pos: f"{x:.0f}")
+
+    if chart_type == "line":
+        # A single continuous stroke: one color per data POINT wouldn't read as
+        # a trend line, it'd look broken — this is the one type where a flat
+        # color is the right choice, not a compromise.
+        ax.plot(labels, values, marker="o", color=resolved_color, linewidth=2.6, markersize=6)
+        ax.grid(axis="y", color=_GRID, alpha=0.65)
+    elif chart_type == "area":
+        ax.fill_between(labels, values, color=resolved_color, alpha=0.4)
+        ax.plot(labels, values, color=resolved_color, linewidth=2.4)
+        ax.grid(axis="y", color=_GRID, alpha=0.65)
+    elif chart_type in ("pie", "bar", "bar_horizontal"):
+        if chart_type == "pie":
+            colors = requested_colors or _rotated_palette(resolved_color, len(values))
+            if len(colors) < len(values):
+                colors = colors + _rotated_palette(resolved_color, len(values) - len(colors))
+            colors = colors[:len(values)]
+            _, texts, autotexts = ax.pie(
+                values, labels=labels, colors=colors, autopct="%1.1f%%",
+                textprops={"fontweight": "bold", "color": _INK},
+            )
+            # The category label sits OUTSIDE its slice (on the plain white
+            # background), so it always uses plain ink; the percentage sits
+            # INSIDE the colored wedge, so its color must follow that wedge's
+            # own luminance instead — a fixed choice fails on half the palette.
+            for autotext, wedge_color in zip(autotexts, colors):
+                autotext.set_color(_ink_for(wedge_color))
+                autotext.set_fontweight("bold")
+            ax.axis("equal")
+        elif chart_type == "bar_horizontal":
+            # Top-to-bottom in reading order (first label at the top), not
+            # matplotlib's default bottom-up bar order.
+            bar_colors = requested_colors or [resolved_color] * len(values)
+            if len(bar_colors) < len(values):
+                bar_colors = bar_colors + [resolved_color] * (len(values) - len(bar_colors))
+            ax.barh(labels[::-1], values[::-1], color=bar_colors[::-1], alpha=0.96)
+            ax.grid(axis="x", color=_GRID, alpha=0.65)
+        else:
+            bar_colors = requested_colors or [resolved_color] * len(values)
+            if len(bar_colors) < len(values):
+                bar_colors = bar_colors + [resolved_color] * (len(values) - len(bar_colors))
+            ax.bar(labels, values, color=bar_colors[:len(values)], alpha=0.96)
+            ax.grid(axis="y", color=_GRID, alpha=0.65)
+
+    ax.set_title(title, fontsize=14, fontweight="bold", color=_INK, pad=14)
+    ax.tick_params(labelsize=10.5)
+    for label in ax.get_xticklabels() + ax.get_yticklabels():
+        label.set_fontweight("bold")
+        label.set_color(_INK)
+    if chart_type in ("bar", "line", "area") and len(labels) > 10:
+        fig.set_size_inches(min(14, 8.6 + 0.22 * (len(labels) - 10)), 4.8)
+        plt.setp(ax.get_xticklabels(), rotation=45, ha="right")
+    if chart_type == "bar_horizontal":
+        ax.xaxis.set_major_formatter(_number_formatter(max(abs(v) for v in values) if values else 0))
+    elif chart_type in ("bar", "line", "area"):
+        ax.yaxis.set_major_formatter(_number_formatter(max(abs(v) for v in values) if values else 0))
+    for spine in ax.spines.values():
+        spine.set_color("#8b8f99")
+        spine.set_linewidth(1.0)
+    if chart_type == "bar_horizontal":
+        ax.set_xlabel(ylabel, fontweight="bold", color=_INK)  # the value axis is horizontal here
+    elif chart_type != "pie":
+        ax.set_ylabel(ylabel, fontweight="bold", color=_INK)
     fig.tight_layout()
 
     filename = f"chart_{uuid.uuid4().hex[:8]}.png"
     path = CHARTS_DIR / filename
-    fig.savefig(path, dpi=120)
+    fig.savefig(path, dpi=130, facecolor=fig.get_facecolor(), bbox_inches="tight")
     plt.close(fig)
     # A raw filesystem path (the old return value) means nothing to a browser —
     # the agent embeds this string verbatim as a markdown image link, so it
