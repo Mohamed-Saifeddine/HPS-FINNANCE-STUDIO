@@ -21,6 +21,7 @@ dist/
 # Charts are generated on demand by chart_tool.
 data/raw_pdfs/
 data/charts/
+data/generated_reports/
 backend/data/charts/
 
 # --- Claude Code local settings (personal, not shared) ---

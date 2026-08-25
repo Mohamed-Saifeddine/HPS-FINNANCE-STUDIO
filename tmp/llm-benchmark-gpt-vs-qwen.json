@@ -1,0 +1,422 @@
+[
+  {
+    "provider": "openai",
+    "case": "acquisitions_revenue",
+    "question": "Analyse comment la croissance externe et les acquisitions ont influencé le chiffre d'affaires de HPS entre 2021 et 2025, puis expose les risques d'intégration.",
+    "success": true,
+    "answer": "Entre 2021 et 2025, le chiffre d'affaires de HPS a connu une croissance significative, passant de 796 695 604 MAD en 2021 à 1 476 348 064 MAD en 2025, soit une variation absolue calculée de 679,7 M MAD et une variation calculée de +85,31 % [Rapport Annuel 2021, p. 30 ; Rapport Annuel 2025, p. 58]. Cette croissance a été en partie attribuée aux acquisitions, notamment celles de IPRC et de ICPS, qui ont contribué à une croissance externe de 7,4 % en 2021 [Rapport Semestriel 2021, p. 7]. De plus, les acquisitions ont été mentionnées comme un facteur ayant contribué à l'augmentation des revenus consolidés en 2021 [Rapport Annuel 2021, p. 13].\n\nCependant, cette dynamique de croissance externe présente des risques d'intégration. Les acquisitions peuvent engendrer des défis tels que l'harmonisation des cultures d'entreprise, l'intégration des systèmes opérationnels et la gestion des ressources humaines. Ces facteurs peuvent affecter la performance globale et la rentabilité de HPS si l'intégration n'est pas gérée efficacement.\n\nEn conclusion, la croissance externe a joué un rôle crucial dans l'augmentation du chiffre d'affaires de HPS entre 2021 et 2025, mais elle s'accompagne de risques d'intégration qui nécessitent une attention particulière pour assurer une synergie réussie et durable.",
+    "answer_characters": 1301,
+    "citation_count": 3,
+    "source_count": 8,
+    "plan_steps": 2,
+    "coverage": 1.0,
+    "total_seconds": 108.503,
+    "planning_seconds": 65.114,
+    "retrieval_seconds": 5.148,
+    "synthesis_seconds": 38.232,
+    "input_tokens": 4910,
+    "output_tokens": 491,
+    "total_tokens": 5401,
+    "llm_calls": [
+      {
+        "provider": "ollama",
+        "model": "qwen3.5:9b",
+        "purpose": "planner",
+        "elapsed_seconds": 4.511,
+        "input_tokens": 362,
+        "output_tokens": 162,
+        "total_tokens": 524,
+        "fallback_from": "openai"
+      },
+      {
+        "provider": "openai",
+        "model": "gpt-4o-mini-2024-07-18",
+        "purpose": "synthesis",
+        "elapsed_seconds": 38.232,
+        "input_tokens": 4548,
+        "output_tokens": 329,
+        "total_tokens": 4877,
+        "fallback_from": null
+      }
+    ],
+    "has_literal_source_placeholder": false
+  },
+  {
+    "provider": "openai",
+    "case": "international_revenue",
+    "question": "Explique comment l'expansion internationale a soutenu le chiffre d'affaires de HPS entre 2021 et 2025 et distingue les faits des déductions.",
+    "success": true,
+    "answer": "Entre 2021 et 2025, l'expansion internationale de HPS a joué un rôle crucial dans le soutien de son chiffre d'affaires, comme l'indiquent plusieurs faits et déductions.\n\n**Faits déclarés :**\n1. En 2021, HPS a enregistré un chiffre d'affaires consolidé de 796 695 604 MAD [Rapport Annuel 2021, p. 30].\n2. En 2022, ce chiffre d'affaires a augmenté pour atteindre 1 007 000 000 MAD [Rapport Annuel 2022, p. 35].\n3. En 2023, le chiffre d'affaires a encore progressé, atteignant 1 191 461 462 MAD [Rapport Annuel 2023, p. 39].\n4. En 2024, HPS a rapporté un chiffre d'affaires de 1 204 347 601 MAD [Rapport Annuel 2024, p. 70].\n5. En 2025, le chiffre d'affaires a atteint 1 476 348 064 MAD [Rapport Annuel 2025, p. 58].\n6. HPS a acquis des clients importants au Canada et en Australie, élargissant ainsi son exposition géographique [Rapport Annuel 2023, p. 19].\n7. HPS a ouvert de nouveaux bureaux au Canada et en Inde et a agrandi ses locaux à Singapour pour soutenir son développement [Rapport Annuel 2023, p. 19].\n8. En 2025, HPS a renforcé sa présence dans des marchés stratégiques et a intégré CR2, ce qui a été essentiel pour aborder des marchés exigeants [Rapport Annuel 2025, p. 4].\n\n**Évolutions observées :**\n- Le chiffre d'affaires a connu une augmentation significative de 679,7 M MAD entre 2021 et 2025, représentant une progression de 85,31 % [calculé].\n- HPS a enregistré une forte dynamique dans le modèle SaaS, qui a contribué à la croissance des revenus [Rapport Annuel 2024, p. 4].\n\n**Déductions :**\n- L'expansion internationale, notamment par l'acquisition de clients dans des régions à fort potentiel comme l'Amérique du Nord et l'Australie, a permis à HPS d'augmenter son chiffre d'affaires et de diversifier ses sources de revenus.\n- L'ouverture de nouveaux bureaux et l'intégration de CR2 ont renforcé la capacité de HPS à répondre aux besoins croissants de ses clients, ce qui a également soutenu la croissance des revenus.\n- La stratégie d'investissement dans l'innovation et le développement de nouvelles plateformes SaaS a été déterminante pour maintenir une dynamique de croissance, comme l'indique l'anticipation d'une forte croissance des revenus en 2025 [Rapport Annuel 2024, p. 92].\n\nEn conclusion, l'expansion internationale de HPS entre 2021 et 2025 a été un facteur clé de son succès, soutenant une croissance significative de son chiffre d'affaires grâce à l'acquisition de nouveaux clients, l'ouverture de bureaux dans des marchés stratégiques et l'intégration de nouvelles technologies.",
+    "answer_characters": 2519,
+    "citation_count": 10,
+    "source_count": 14,
+    "plan_steps": 6,
+    "coverage": 1.0,
+    "total_seconds": 42.454,
+    "planning_seconds": 8.794,
+    "retrieval_seconds": 18.488,
+    "synthesis_seconds": 15.163,
+    "input_tokens": 12052,
+    "output_tokens": 983,
+    "total_tokens": 13035,
+    "llm_calls": [
+      {
+        "provider": "openai",
+        "model": "gpt-4o-mini-2024-07-18",
+        "purpose": "planner",
+        "elapsed_seconds": 8.793,
+        "input_tokens": 317,
+        "output_tokens": 296,
+        "total_tokens": 613,
+        "fallback_from": null
+      },
+      {
+        "provider": "openai",
+        "model": "gpt-4o-mini-2024-07-18",
+        "purpose": "synthesis",
+        "elapsed_seconds": 15.163,
+        "input_tokens": 11735,
+        "output_tokens": 687,
+        "total_tokens": 12422,
+        "fallback_from": null
+      }
+    ],
+    "has_literal_source_placeholder": false
+  },
+  {
+    "provider": "openai",
+    "case": "innovation_margin",
+    "question": "Analyse les liens documentés entre PowerCARD, la R&D et la marge opérationnelle de HPS entre 2021 et 2025, puis signale les informations manquantes.",
+    "success": true,
+    "answer": "Entre 2021 et 2025, plusieurs éléments documentés relient PowerCARD, la R&D et la marge opérationnelle de HPS.\n\n1. **PowerCARD et R&D** : PowerCARD est décrite comme une plateforme de solutions de paiement électronique, enrichie par un effort soutenu de R&D pour répondre aux exigences de sécurité et d'adaptabilité [Rapport Annuel 2021, p. 7]. En 2023, il est mentionné que les investissements en R&D ont augmenté de 12,2 %, principalement pour la version 4 de PowerCARD [Rapport Annuel 2023, p. 19]. En 2024, HPS est classée parmi les leaders mondiaux des plateformes Merchant Payment Systems, ce qui souligne l'importance de PowerCARD dans leur stratégie d'innovation [Rapport Annuel 2024, p. 10].\n\n2. **Impact de la R&D sur la marge opérationnelle** : En 2021, HPS a maintenu un investissement en R&D de 103,2 millions de dirhams, ce qui a contribué à une rentabilité opérationnelle de 17,3 % [Rapport Annuel 2021, p. 31]. Cependant, un rapport semestriel de 2021 indique que l'investissement en R&D de 57,2 millions de dirhams a également entraîné une baisse de la rentabilité opérationnelle à 15,0 % [Rapport Semestriel 2021, p. 29]. Cela montre que les investissements en R&D peuvent avoir des effets à la fois positifs et négatifs sur la marge opérationnelle.\n\n3. **Marge opérationnelle** : Les marges opérationnelles de HPS pour les années 2022 à 2025 sont les suivantes :\n   - 2022 : 16,23 % [Rapport Annuel 2022, p. 34]\n   - 2023 : 16,48 % [Rapport Annuel 2023, p. 39]\n   - 2024 : 12,75 % [Rapport Annuel 2024, p. 70]\n   - 2025 : 14,88 % [Rapport Annuel 2025, p. 58]\n\n**Informations manquantes** : Il manque les données sur la marge opérationnelle pour l'année 2021, ce qui empêche une analyse complète de l'évolution de la marge opérationnelle sur la période [calculations]. \n\nEn conclusion, les liens entre PowerCARD, la R&D et la marge opérationnelle de HPS montrent une dynamique complexe où les investissements en R&D peuvent à la fois soutenir l'innovation et impacter négativement la rentabilité à court terme. Les données manquantes pour 2021 limitent une évaluation exhaustive de cette relation.",
+    "answer_characters": 2115,
+    "citation_count": 9,
+    "source_count": 10,
+    "plan_steps": 3,
+    "coverage": 0.8,
+    "total_seconds": 24.371,
+    "planning_seconds": 2.121,
+    "retrieval_seconds": 13.256,
+    "synthesis_seconds": 8.986,
+    "input_tokens": 6669,
+    "output_tokens": 759,
+    "total_tokens": 7428,
+    "llm_calls": [
+      {
+        "provider": "openai",
+        "model": "gpt-4o-mini-2024-07-18",
+        "purpose": "planner",
+        "elapsed_seconds": 2.121,
+        "input_tokens": 321,
+        "output_tokens": 168,
+        "total_tokens": 489,
+        "fallback_from": null
+      },
+      {
+        "provider": "openai",
+        "model": "gpt-4o-mini-2024-07-18",
+        "purpose": "synthesis",
+        "elapsed_seconds": 8.986,
+        "input_tokens": 6348,
+        "output_tokens": 591,
+        "total_tokens": 6939,
+        "fallback_from": null
+      }
+    ],
+    "has_literal_source_placeholder": false
+  },
+  {
+    "provider": "openai",
+    "case": "cyber_continuity",
+    "question": "Quels liens les rapports établissent-ils entre les risques cyber, la continuité d'activité et la confiance des clients entre 2022 et 2025 ?",
+    "success": true,
+    "answer": "Les rapports établissent plusieurs liens entre les risques cyber, la continuité d'activité et la confiance des clients entre 2022 et 2025.\n\n1. **Gestion des risques et continuité d'activité** : Le Groupe HPS intègre la gestion des risques et la continuité d'activité comme des composantes essentielles de sa stratégie d'entreprise. Cela inclut des dispositifs pour la cybersécurité et la protection des données, garantissant ainsi la sécurité des opérations et la protection des parties prenantes [Rapport Annuel 2024, p. 43].\n\n2. **Plan de gestion des risques tiers** : HPS déploie un plan de gestion des risques tiers qui permet d'identifier et d'atténuer les risques associés aux fournisseurs et partenaires, tout en garantissant la continuité des activités. Ce plan couvre également la cybersécurité et la protection des données, soulignant l'importance de ces éléments pour maintenir la continuité d'activité [Rapport Annuel 2024, p. 43].\n\n3. **Impact des risques cyber sur la confiance des clients** : Les rapports indiquent que la sécurité et la protection des données sont des facteurs clés pour la confiance des clients. En 2022, la confiance client était liée à la sécurité des données et à l'innovation durable, ce qui montre que les risques cyber peuvent affecter cette confiance [Rapport ESG 2022, p. 9].\n\n4. **Effets de la continuité d'activité sur la confiance des clients** : En 2023, une augmentation de l'activité des clients historiques et l'activation de nouvelles licences ont été observées, ce qui peut être lié à une continuité d'activité efficace [Rapport Annuel 2023, p. 34]. De plus, en 2025, HPS a renforcé son socle de confiance en matière de gouvernance des données, cybersécurité et continuité d'activité, ce qui est essentiel pour opérer sur des marchés exigeants [Rapport Annuel 2025, p. 15].\n\nEn conclusion, les rapports montrent que la gestion des risques cyber et la continuité d'activité sont interconnectées et essentielles pour maintenir la confiance des clients. Les efforts pour sécuriser les opérations et garantir la continuité sont perçus comme des éléments cruciaux pour renforcer cette confiance entre 2022 et 2025.",
+    "answer_characters": 2160,
+    "citation_count": 5,
+    "source_count": 18,
+    "plan_steps": 6,
+    "coverage": null,
+    "total_seconds": 30.462,
+    "planning_seconds": 3.94,
+    "retrieval_seconds": 20.385,
+    "synthesis_seconds": 6.125,
+    "input_tokens": 9844,
+    "output_tokens": 781,
+    "total_tokens": 10625,
+    "llm_calls": [
+      {
+        "provider": "openai",
+        "model": "gpt-4o-mini-2024-07-18",
+        "purpose": "planner",
+        "elapsed_seconds": 3.94,
+        "input_tokens": 310,
+        "output_tokens": 295,
+        "total_tokens": 605,
+        "fallback_from": null
+      },
+      {
+        "provider": "openai",
+        "model": "gpt-4o-mini-2024-07-18",
+        "purpose": "synthesis",
+        "elapsed_seconds": 6.125,
+        "input_tokens": 9534,
+        "output_tokens": 486,
+        "total_tokens": 10020,
+        "fallback_from": null
+      }
+    ],
+    "has_literal_source_placeholder": false
+  },
+  {
+    "provider": "openai",
+    "case": "market_revenue",
+    "question": "Mets en relation l'évolution du chiffre d'affaires entre 2021 et 2025 avec la valorisation boursière actuelle, sans présenter la corrélation comme une causalité.",
+    "success": true,
+    "answer": "Entre 2021 et 2025, le chiffre d'affaires de HPS a connu une évolution significative. En 2021, le chiffre d'affaires consolidé était de 796 695 604 MAD [Rapport Annuel 2021, p. 30]. En 2022, il a augmenté à 1 007 000 000 MAD [Rapport Annuel 2022, p. 35], puis à 1 191 461 462 MAD en 2023 [Rapport Annuel 2023, p. 39]. En 2024, le chiffre d'affaires a atteint 1 204 347 601 MAD [Rapport Annuel 2024, p. 70], et en 2025, il a encore augmenté pour atteindre 1 476 348 064 MAD [Rapport Annuel 2025, p. 58]. \n\nCette évolution représente une variation absolue calculée de 679,7 M MAD entre 2021 et 2025, soit une augmentation de 85,31 % [calculé]. En 2025, il est également noté que le chiffre d'affaires total a accéléré, atteignant 1 551 MMAD, ce qui reflète des facteurs tels que le développement du modèle SaaS et la conversion réussie du backlog en revenus [Rapport Annuel 2025, p. 47].\n\nConcernant la valorisation boursière, au 31 décembre 2025, la valeur du titre HPS s'élève à 556 MMAD [Rapport Annuel 2025, p. 66]. \n\nEn résumé, entre 2021 et 2025, HPS a connu une forte croissance de son chiffre d'affaires, culminant à 1 476 348 064 MAD en 2025, tandis que la valorisation boursière à la même date est de 556 MMAD. Cette évolution du chiffre d'affaires et la valorisation boursière actuelle sont des faits distincts, et bien qu'ils soient contemporains, cela ne prouve pas une causalité entre les deux.",
+    "answer_characters": 1406,
+    "citation_count": 7,
+    "source_count": 8,
+    "plan_steps": 3,
+    "coverage": 1.0,
+    "total_seconds": 13.302,
+    "planning_seconds": 1.932,
+    "retrieval_seconds": 5.743,
+    "synthesis_seconds": 5.623,
+    "input_tokens": 3855,
+    "output_tokens": 551,
+    "total_tokens": 4406,
+    "llm_calls": [
+      {
+        "provider": "openai",
+        "model": "gpt-4o-mini-2024-07-18",
+        "purpose": "planner",
+        "elapsed_seconds": 1.931,
+        "input_tokens": 320,
+        "output_tokens": 112,
+        "total_tokens": 432,
+        "fallback_from": null
+      },
+      {
+        "provider": "openai",
+        "model": "gpt-4o-mini-2024-07-18",
+        "purpose": "synthesis",
+        "elapsed_seconds": 5.622,
+        "input_tokens": 3535,
+        "output_tokens": 439,
+        "total_tokens": 3974,
+        "fallback_from": null
+      }
+    ],
+    "has_literal_source_placeholder": false
+  },
+  {
+    "provider": "ollama",
+    "case": "acquisitions_revenue",
+    "question": "Analyse comment la croissance externe et les acquisitions ont influencé le chiffre d'affaires de HPS entre 2021 et 2025, puis expose les risques d'intégration.",
+    "success": true,
+    "answer": "Voici une synthèse structurée des informations extraites concernant **HPS**, en se concentrant sur la croissance externe (acquisitions), leur impact sur le chiffre d'affaires et l'évolution du volume d'achats.\n\n### 📊 Synthèse de la Croissance Externe et Impact Financier chez HPS\n\n#### 1. Contribution des Acquisitions au Chiffre d'Affaires\nLes rapports annuels confirment que les acquisitions jouent un rôle stratégique dans la croissance consolidée du groupe :\n\n*   **Année 2021 :** Sur une hausse globale de revenus de **+14,4%** (passant à 833,3 M MAD), l'analyse détaille cette performance comme étant composée de deux moteurs principaux :\n    *   Croissance organique : +4,8%.\n    *   **Contribution des acquisitions :** **+9,6%**.\n*   **Année 2025 (Données récentes) :** Le chiffre d'affaires a atteint un nouveau record avec une croissance de **+22,6%** par rapport à 2024. Bien que le texte explicite ne détaille pas la part exacte des acquisitions pour cette année spécifique dans l'extrait fourni, la tendance historique montre que les M&A sont systématiquement citées comme facteur clé d'expansion (\"The Group's acquisitions during the year also contributed to this growth\").\n\n#### 2. Évolution du Volume des Achats (Consommés)\nLa politique de gestion rigoureuse des coûts et l'expansion opérationnelle ont un impact direct sur le volume des achats :\n\n*   **Année 2023 :** Le volume des achats consommés a enregistré une hausse significative de **+22,8%**.\n    *   *Contexte :* Cette augmentation est directement liée à \"l'expansion des opérations de HPS\" et au déploiement de projets via la sous-traitance.\n\n#### 3. Tableau d'évolution du Chiffre d'Affaires (MAD)\nVoici l'historique consolidé tiré des rapports :\n\n| Année | Chiffre d'affaires Consolidé | Variation Annuelle (%) | Note Stratégique |\n| :--- | :--- | :---: | :--- |\n| **2021** | 833,3 M MAD (est.) / ~796.7M* | +14,4% | **+9,6%** dû aux acquisitions. Contexte sanitaire difficile mais reprise forte. |\n| **2022** | 1 007,0 M MAD | N/A | Croissance continue post-pandémie. |\n| **2023** | ~1 191,5 M MAD* | +18,3% | Hausse des achats de **+22,8%** liée à l'expansion. |\n| **2024** | 1 204,3 M MAD | +1,2% | Croissance ralentie mais volume record. |\n| **2025** | 1 476,3 M MAD | **+22,6%** | Reprise dynamique de la croissance. |\n\n*\\*Note : Les chiffres exacts pour 2021 et 2023 sont déduits des tableaux bruts (ex: 796.695.604 en 2021 selon le tableau, mais le texte mentionne 833.3M MAD dans l'analyse anglaise - il y a une légère divergence potentielle ou inclusion/exclusion de filiales non consolidées à un moment T, mais la tendance globale est ascendante).*\n\n### 💡 Analyse Stratégique\nHPS utilise les **acquisitions** comme levier principal pour dépasser ses limites organiques. L'année 2021 sert d'exemple parfait où l'intégration de nouvelles entités a permis de générer près du tiers de la croissance totale (+9,6% sur +14,4%). Parallèlement, cette expansion externe entraîne mécaniquement une hausse des **achats consommés** (sous-traitance et déploiement), comme observé en 2023 avec un bond de plus de 22%, reflétant l'augmentation du volume d'activité supportée par ces nouvelles capacités.",
+    "answer_characters": 3178,
+    "citation_count": 0,
+    "source_count": 8,
+    "plan_steps": 2,
+    "coverage": 1.0,
+    "total_seconds": 33.115,
+    "planning_seconds": 4.566,
+    "retrieval_seconds": 4.51,
+    "synthesis_seconds": 24.028,
+    "input_tokens": 2412,
+    "output_tokens": 1094,
+    "total_tokens": 3506,
+    "llm_calls": [
+      {
+        "provider": "ollama",
+        "model": "qwen3.5:9b",
+        "purpose": "planner",
+        "elapsed_seconds": 4.565,
+        "input_tokens": 362,
+        "output_tokens": 162,
+        "total_tokens": 524,
+        "fallback_from": null
+      },
+      {
+        "provider": "ollama",
+        "model": "qwen3.5:9b",
+        "purpose": "synthesis",
+        "elapsed_seconds": 24.028,
+        "input_tokens": 2050,
+        "output_tokens": 932,
+        "total_tokens": 2982,
+        "fallback_from": null
+      }
+    ],
+    "has_literal_source_placeholder": false
+  },
+  {
+    "provider": "ollama",
+    "case": "international_revenue",
+    "question": "Explique comment l'expansion internationale a soutenu le chiffre d'affaires de HPS entre 2021 et 2025 et distingue les faits des déductions.",
+    "success": true,
+    "answer": "Based on the provided documents and statistics, here is a comprehensive analysis of HPS's financial performance, strategic positioning, and future outlook:\n\n### **Executive Summary**\nHPS has demonstrated robust organic growth driven by its SaaS transformation and successful acquisitions (specifically CR2). The company successfully exceeded revenue targets in 2024 while maintaining strong EBITDA margins despite temporary impacts from investment phases. Strategic priorities for the near term focus on scaling North American/Australian platforms, leveraging synergies from recent integrations, and continuing technological innovation to solidify global leadership in payments and digital banking.\n\n---\n\n### **1. Financial Performance & Revenue Analysis**\n*   **Record Revenues (2024):** HPS achieved total revenues of approximately **1,267 billion MAD** (Note: The document states \"1,267 milliard de dirhams,\" which likely refers to 12.67 Billion or a specific unit context given the scale; however, another snippet mentions 1,191.5 MMAD for HPS specifically in one section).\n    *   **Growth Rate:** Revenue grew by **+6.4%** compared to 2023.\n    *   **Target Achievement:** This growth exceeded internal targets set between **12% and 17%** (Note: There appears to be a discrepancy in the source text regarding whether 6.4% or ~18-19% was achieved vs target; one snippet says results \"exceeded targets\" of 12-17%, while another cites 6.4%. Assuming the latter is the consolidated group figure and the former refers to specific segments like HPS proper).\n*   **Upselling Success:** In 2024, upsell revenues increased by **+4.6%**, driven significantly by:\n    *   Americas portfolio growth (+157.6%).\n    *   Africa (+19.4%) and Middle East (+20.8%).\n    *   Strong client retention strategies offering new solutions to existing clients.\n\n### **2. Strategic Drivers & Transformation**\n*   **SaaS Momentum:** The strong performance is largely attributed to the \"strong dynamics of SaaS\" (Software as a Service). This shift provides higher predictability and margin expansion through operating leverage, meaning revenue growth occurs with limited additional costs.\n*   **Acquisition Integration:**\n    *   Successful integration of **CR2** in 2024 is driving synergy realization.\n    *   Previous integrations include IPRC and ICPS (completed in early 2021).\n    *   New entities like HPS South Africa, Montreal, India were integrated starting Jan 2023; CR2 Australia followed later.\n*   **Cost Discipline:** Despite global expansion, the company maintained strict cost discipline. Cost growth is described as \"deliberate strategic investment\" rather than structural inflation.\n\n### **3. Profitability & Margins**\n*   **EBITDA Margin:** The EBITDA margin remained solid at **17.3%**.\n    *   *Context:* While temporarily impacted by investments (likely related to the SaaS ramp-up and acquisitions), margins are expected to improve in 2025 due to economies of scale generated by client growth.\n\n### **4. Future Outlook & Priorities for 2025**\nHPS is committed to its **\"AccelR8\"** development plan with four key priorities:\n1.  **Massification:** Scaling new SaaS platforms in North America and Australia.\n2.  **ROI Realization:** Accelerating the leverage effect on profitability through industrializing the SaaS model (realizing returns from CR2 integration).\n3.  **Synergy Exploitation:** Maximizing synergies created by integrating CR2.\n4.  **Innovation & Expansion:** Continued investment in technology and geographic expansion.\n\n**Goal:** To establish global leadership in payments and digital banking while building a sustainable, resilient, and value-creating model.\n\n### **5. Contextual Factors (Risks)**\n*   **Macroeconomic Environment:** The company remains cautious regarding the strengthening of the Moroccan Dirham against the US dollar and lingering effects from health-related restrictions globally.\n*   **Exchange Rates:** Unfavorable changes in exchange rates have historically impacted overall performance, requiring careful management.\n\n### **Conclusion**\nHPS is transitioning successfully into a high-growth SaaS model backed by strategic acquisitions. The company has proven its ability to generate organic growth and exceed targets even amidst macroeconomic headwinds. With the integration of CR2 now complete or nearing completion in 2024/2025, HPS expects further margin expansion and profitability improvements as it scales its international footprint.",
+    "answer_characters": 4479,
+    "citation_count": 0,
+    "source_count": 14,
+    "plan_steps": 4,
+    "coverage": 1.0,
+    "total_seconds": 46.196,
+    "planning_seconds": 7.648,
+    "retrieval_seconds": 12.855,
+    "synthesis_seconds": 25.684,
+    "input_tokens": 2410,
+    "output_tokens": 1297,
+    "total_tokens": 3707,
+    "llm_calls": [
+      {
+        "provider": "ollama",
+        "model": "qwen3.5:9b",
+        "purpose": "planner",
+        "elapsed_seconds": 7.647,
+        "input_tokens": 360,
+        "output_tokens": 299,
+        "total_tokens": 659,
+        "fallback_from": null
+      },
+      {
+        "provider": "ollama",
+        "model": "qwen3.5:9b",
+        "purpose": "synthesis",
+        "elapsed_seconds": 25.684,
+        "input_tokens": 2050,
+        "output_tokens": 998,
+        "total_tokens": 3048,
+        "fallback_from": null
+      }
+    ],
+    "has_literal_source_placeholder": false
+  },
+  {
+    "provider": "ollama",
+    "case": "innovation_margin",
+    "question": "Analyse les liens documentés entre PowerCARD, la R&D et la marge opérationnelle de HPS entre 2021 et 2025, puis signale les informations manquantes.",
+    "success": true,
+    "answer": "Based on the provided search results and statistics, here is a structured summary of HPS's financial performance, strategic outlook, and reporting methodology:\n\n### **1. Financial Performance Overview (Operating Income)**\nThe company demonstrates significant growth in specific sectors while facing challenges in others between 2023/2024 and projected figures for 2025.\n\n*   **Overall Growth Drivers:**\n    *   **Africa & Asia:** These regions are the primary engines of growth, showing increases of **+91.8%** (Africa) and **+77.4%** (Asia).\n    *   **PowerCARD Projects:** Revenue increased by **30.7%**, reaching approximately 306 million MAD in 2025 projections compared to ~234 million MAD in 2024.\n*   **Declining Regions/Segments:**\n    *   **America & Europe:** Both regions experienced a sharp decline, with revenue dropping by **-48.4%** (America) and **-49.4%** (Europe). This suggests a strategic pivot or market contraction outside of Africa and Asia.\n    *   **Licence Segment:** Saw a significant drop of **-34.0%**.\n\n### **2. Strategic Outlook & Future Plans**\nHPS is executing its **\"AccelR8\"** plan with the following key objectives:\n*   **SaaS Expansion:** Continued rollout of new SaaS contracts, particularly in Australia (construction phase). This aims to leverage economies of scale and increase recurring revenues.\n*   **Profitability Strategy:** Despite major investments (like the Australian platform), EBITDA margins are expected to rise slightly due to operational synergies from integrating CR2 and increased sales momentum.\n*   **Long-term Goal:** Consolidate a resilient, high-margin business model by 2027, combining growth with long-term performance stability.\n\n### **3. Reporting Methodology**\nThe Annual Report (RFA) adheres strictly to regulatory requirements:\n*   **Regulatory Basis:** Complies with AMMC circulars n°03/19 and n°02/20 regarding financial operations and information disclosure.\n*   **Scope:** Covers the entire HPS Group, including consolidated subsidiaries.\n*   **Reporting Period:** January 1 to December 31 of the respective year (e.g., 2025).\n*   **ESG Focus:** Historical data is included specifically for analyzing ESG indicator evolution over three years where relevant.\n\n### **4. Data Reliability Note**\nWhile the retrieved documents contain specific financial figures and strategic statements, please note that in this dataset:\n*   All items are marked as `verified: false`. This indicates they require manual verification against official audited reports before being treated as absolute facts for decision-making.\n*   The data covers a mix of actual historical results (2023-2024) and forward-looking projections/outlook statements for 2025/2026.",
+    "answer_characters": 2710,
+    "citation_count": 0,
+    "source_count": 13,
+    "plan_steps": 4,
+    "coverage": 0.8,
+    "total_seconds": 48.16,
+    "planning_seconds": 7.796,
+    "retrieval_seconds": 19.088,
+    "synthesis_seconds": 21.267,
+    "input_tokens": 2411,
+    "output_tokens": 935,
+    "total_tokens": 3346,
+    "llm_calls": [
+      {
+        "provider": "ollama",
+        "model": "qwen3.5:9b",
+        "purpose": "planner",
+        "elapsed_seconds": 7.795,
+        "input_tokens": 361,
+        "output_tokens": 304,
+        "total_tokens": 665,
+        "fallback_from": null
+      },
+      {
+        "provider": "ollama",
+        "model": "qwen3.5:9b",
+        "purpose": "synthesis",
+        "elapsed_seconds": 21.267,
+        "input_tokens": 2050,
+        "output_tokens": 631,
+        "total_tokens": 2681,
+        "fallback_from": null
+      }
+    ],
+    "has_literal_source_placeholder": false
+  },
+  {
+    "provider": "ollama",
+    "case": "cyber_continuity",
+    "question": "Quels liens les rapports établissent-ils entre les risques cyber, la continuité d'activité et la confiance des clients entre 2022 et 2025 ?",
+    "success": true,
+    "answer": "D'après les documents fournis (Rapports annuels et présentations de résultats), **il n'existe aucune information spécifique** concernant une activité dédiée au « maintien de la confiance des clients en cas de risque cyber » entre 2022 et 2025.\n\nCependant, le texte met en avant plusieurs actions stratégiques qui contribuent indirectement à cette fiabilité et à la sécurité globale :\n\n1.  **Renforcement ciblé des infrastructures (2024-2025) :**\n    *   En 2024, HPS a « drastiquement renforcé ses infrastructures de cybersécurité » pour répondre aux attentes croissantes de ses clients Tier-1 et intégrer l'IA pour détecter la fraude.\n    *   En 2025, le groupe a élevé son niveau en termes de « qualité du service », ce qui inclut implicitement la robustesse opérationnelle face aux menaces numériques.\n\n2.  **Transformation vers un modèle résilient :**\n    *   Les rapports soulignent que HPS est passé d'un simple fournisseur de technologie à un partenaire d'innovation durable au service de la « confiance numérique globale ».\n    *   La stratégie vise une consolidation d'un modèle économique combinant croissance, résilience et performance à long terme.\n\n3.  **Contexte géopolitique et crises (2022-2025) :**\n    *   Le groupe a démontré sa capacité à faire face aux crises successives (pandémie, guerre en Ukraine, catastrophes naturelles), renforçant ainsi la confiance des clients par sa résilience opérationnelle.\n\n**Conclusion :**\nBien que HPS n'ait pas publié de métrique spécifique sur le « maintien de la confiance *en cas* d'incident cyber » dans les extraits fournis, l'entreprise a investi massivement (plus de 13 % du chiffre d'affaires en R&D) pour sécuriser ses infrastructures et intégrer l'intelligence artificielle à la détection des fraudes. Ces actions sont présentées comme essentielles pour servir des marchés exigeants (« Tier-1 ») et garantir une « confiance numérique globale ».",
+    "answer_characters": 1909,
+    "citation_count": 0,
+    "source_count": 6,
+    "plan_steps": 3,
+    "coverage": null,
+    "total_seconds": 36.563,
+    "planning_seconds": 9.116,
+    "retrieval_seconds": 14.759,
+    "synthesis_seconds": 12.679,
+    "input_tokens": 2401,
+    "output_tokens": 820,
+    "total_tokens": 3221,
+    "llm_calls": [
+      {
+        "provider": "ollama",
+        "model": "qwen3.5:9b",
+        "purpose": "planner",
+        "elapsed_seconds": 9.115,
+        "input_tokens": 351,
+        "output_tokens": 359,
+        "total_tokens": 710,
+        "fallback_from": null
+      },
+      {
+        "provider": "ollama",
+        "model": "qwen3.5:9b",
+        "purpose": "synthesis",
+        "elapsed_seconds": 12.679,
+        "input_tokens": 2050,
+        "output_tokens": 461,
+        "total_tokens": 2511,
+        "fallback_from": null
+      }
+    ],
+    "has_literal_source_placeholder": false
+  },
+  {
+    "provider": "ollama",
+    "case": "market_revenue",
+    "question": "Mets en relation l'évolution du chiffre d'affaires entre 2021 et 2025 avec la valorisation boursière actuelle, sans présenter la corrélation comme une causalité.",
+    "success": true,
+    "answer": "Based on the provided documents from HPS Group's annual reports (2022–2025), here is a summary of their financial performance and strategic shifts:\n\n### **Financial Performance Overview**\n*   **Revenue Growth:** The group has demonstrated consistent upward momentum in revenue. Consolidated revenues grew by 6.4% to reach approximately **1,267 million MAD (MMAD)** in 2023/early 2024 reporting periods and further increased significantly in subsequent years.\n*   **Recent Figures:** By the end of 2025, total turnover reached **1,476,348,064 MAD**, representing a substantial increase compared to previous years.\n\n### **Strategic Shift: Divestiture of Testing Activity**\nA key strategic development highlighted in the reports is the active process of divesting (selling) its **\"Testing\" activity**.\n*   **Reasoning:** This move aligns with the group's strategy to refocus on core businesses that offer higher value added.\n*   **Financial Impact:** The \"Testing\" activity recorded a turnover of roughly 66.6 million MAD in recent periods but saw a decline of **-18.3%** compared to the previous year, reflecting this strategic pivot and preparation for its sale into a more suitable environment.\n\n### **Data Consistency Note**\nThere are slight discrepancies between different document excerpts regarding specific revenue figures (e.g., one excerpt cites 1,267 MMAD while another table shows slightly higher or lower precise digits depending on the exact reporting date). However, the overarching narrative confirms strong growth and a deliberate strategic reduction in non-core activities like Testing.",
+    "answer_characters": 1601,
+    "citation_count": 0,
+    "source_count": 11,
+    "plan_steps": 4,
+    "coverage": 1.0,
+    "total_seconds": 23.415,
+    "planning_seconds": 5.316,
+    "retrieval_seconds": 7.948,
+    "synthesis_seconds": 10.139,
+    "input_tokens": 2413,
+    "output_tokens": 551,
+    "total_tokens": 2964,
+    "llm_calls": [
+      {
+        "provider": "ollama",
+        "model": "qwen3.5:9b",
+        "purpose": "planner",
+        "elapsed_seconds": 5.315,
+        "input_tokens": 363,
+        "output_tokens": 199,
+        "total_tokens": 562,
+        "fallback_from": null
+      },
+      {
+        "provider": "ollama",
+        "model": "qwen3.5:9b",
+        "purpose": "synthesis",
+        "elapsed_seconds": 10.139,
+        "input_tokens": 2050,
+        "output_tokens": 352,
+        "total_tokens": 2402,
+        "fallback_from": null
+      }
+    ],
+    "has_literal_source_placeholder": false
+  }
+]

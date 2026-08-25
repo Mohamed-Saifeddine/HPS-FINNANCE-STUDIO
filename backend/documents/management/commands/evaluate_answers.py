@@ -7,7 +7,8 @@ evidence was found; this tells us the agent actually produced the right number).
 The matcher is scale-aware: agents routinely answer "683,7 millions de dirhams"
 rather than the full 683 684 278, so we parse "million"/"milliard" scale words —
 otherwise a correct-but-rounded answer would be scored wrong and we'd chase phantom
-bugs. `--agent single|multi` picks the single ReAct agent or the supervisor.
+bugs. `--agent financial|multi` compares the financial specialist with the
+production SmartRouter.
 """
 
 import re
@@ -26,8 +27,10 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("--sample", type=int, default=10, help="Number of questions to test.")
         parser.add_argument("--tolerance", type=float, default=0.02, help="Relative tolerance (0.02 = 2 pct).")
-        parser.add_argument("--agent", choices=["single", "multi"], default="single",
-                            help="single = ReAct agent ; multi = supervisor multi-agent.")
+        parser.add_argument(
+            "--agent", choices=["financial", "multi"], default="multi",
+            help="financial = spécialiste chiffré ; multi = SmartRouter de production.",
+        )
 
     def handle(self, *args, **options):
         agent = self._build_agent(options["agent"])
@@ -58,11 +61,11 @@ class Command(BaseCommand):
         ))
 
     def _build_agent(self, kind):
-        if kind == "multi":
-            from documents.services.agent.agents.supervisor import build_supervisor
-            return build_supervisor()
-        from documents.services.agent.agents.single import build_agent
-        return build_agent()
+        if kind == "financial":
+            from documents.services.agent.agents.specialists import build_financial_agent
+            return build_financial_agent()
+        from documents.services.agent.agents.supervisor import build_smart_router
+        return build_smart_router()
 
     def _ask(self, agent, question):
         result = agent.invoke({"messages": [{"role": "user", "content": question}]})

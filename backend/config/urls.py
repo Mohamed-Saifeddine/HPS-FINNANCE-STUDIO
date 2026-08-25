@@ -27,6 +27,9 @@ urlpatterns = [
     path('api/documents', views.documents_api),  # liste des documents + statut vectorisation
     path('api/documents/upload', views.documents_upload),  # enregistrement d'un nouveau PDF
     path('api/chart-image/<str:filename>', views.chart_image),  # PNG généré par chart_tool
+    path('api/reports/export-pdf', views.report_export_pdf),  # export PDF d'un brouillon de rapport validé
+    path('api/reports/generate', views.report_generate_api),  # validation HITL puis génération du brouillon
+    path('api/report-file', views.report_file),  # PDF financier généré
     path('api/conversations', views.conversations_api),  # liste des conversations passées
     path('api/conversations/<int:conversation_id>', views.conversation_detail_api),  # détail d'une conversation
     path('api/dashboard', views.dashboard_api),  # résumé KPI (base) + marché (bourse) pour l'Accueil

@@ -25,7 +25,8 @@ CHART_KEYWORDS = re.compile(
     re.IGNORECASE,
 )
 COLOR_WORDS = re.compile(
-    r"\b(rouge|bleu|vert|orange|violet|gris|noir|jaune|turquoise|"
+    r"\b(rouges?|bleus?|bleues?|verts?|vertes?|oranges?|violets?|violettes?|"
+    r"gris|grise|grises|noirs?|noires?|jaunes?|turquoises?|"
     r"red|blue|green|purple|gray|grey|black|yellow|teal)\b",
     re.IGNORECASE,
 )
@@ -33,8 +34,27 @@ COLOR_ALIASES = {
     "red": "rouge", "blue": "bleu", "green": "vert", "purple": "violet",
     "gray": "gris", "grey": "gris", "black": "noir", "yellow": "jaune",
     "teal": "turquoise",
+    "rouges": "rouge", "bleus": "bleu", "bleue": "bleu", "bleues": "bleu",
+    "verts": "vert", "verte": "vert", "vertes": "vert", "oranges": "orange",
+    "violets": "violet", "violette": "violet", "violettes": "violet", "grise": "gris",
+    "grises": "gris", "noirs": "noir", "noire": "noir", "noires": "noir",
+    "jaunes": "jaune", "turquoises": "turquoise",
 }
 VALUATION_KEYWORDS = re.compile(r"ev\s*/?\s*ebitda|altman|score\s+z|z-score", re.IGNORECASE)
+
+_COUNT_WORDS = {
+    "un": 1, "une": 1, "deux": 2, "trois": 3, "quatre": 4,
+    "cinq": 5, "six": 6, "sept": 7, "huit": 8, "neuf": 9,
+    "dix": 10, "onze": 11, "douze": 12, "treize": 13,
+    "quatorze": 14, "quinze": 15, "seize": 16, "vingt": 20,
+}
+_LATEST_COUNT_RE = re.compile(
+    r"\b(\d{1,2}|un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|"
+    r"onze|douze|treize|quatorze|quinze|seize|vingt)\s+"
+    r"(?:derni\w+|ans?|ann\w+|exercices?)\b|"
+    r"\b(?:last|latest|previous)\s+(\d{1,2})\s+years?\b",
+    re.IGNORECASE,
+)
 
 CHART_METRIC_LABELS = {
     "revenue": "Chiffre d'affaires (MAD)",
@@ -45,6 +65,11 @@ CHART_METRIC_LABELS = {
     "liabilities": "Dettes financières (MAD)",
     "equity": "Capitaux propres (MAD)",
     "net_debt": "Dette nette (MAD)",
+    "roe": "ROE (%)",
+    "roa": "ROA (%)",
+    "operating_margin": "Marge d'exploitation (%)",
+    "net_margin": "Marge nette (%)",
+    "ebitda_margin": "Marge EBITDA (%)",
 }
 
 
@@ -77,6 +102,15 @@ def parse_chart_request(question):
     }
 
 
+def extract_latest_year_count(question):
+    """Return an explicit latest-year count, including French words."""
+    match = _LATEST_COUNT_RE.search(question or "")
+    if not match:
+        return None
+    raw = (match.group(1) or match.group(2)).lower()
+    return int(raw) if raw.isdigit() else _COUNT_WORDS.get(raw)
+
+
 def resolve_years(question, metric_key):
     """Resolve an explicit range or exactly N latest reliable years."""
     q = (question or "").lower()
@@ -90,16 +124,11 @@ def resolve_years(question, metric_key):
             return list(range(first, last + 1))
         return None
 
-    count_match = re.search(
-        r"\b(?:last|latest|previous)\s+(\d{1,2})\s+years?\b|"
-        r"\b(\d{1,2})\s+(?:derni\w+|ans?|ann\w+|exercices?)\b",
-        q,
-    )
-    if count_match:
-        count = int(count_match.group(1) or count_match.group(2))
+    count = extract_latest_year_count(q)
+    if count is not None:
         if not 1 <= count <= 20 or not metric_key:
             return None
-        available = list(
+        latest = (
             FinancialMetric.objects.filter(
                 metric_name=metric_key,
                 reliable=True,
@@ -108,13 +137,15 @@ def resolve_years(question, metric_key):
                     FinancialMetric.Method.COMPUTED,
                 ],
             )
+            .order_by("-year")
             .values_list("year", flat=True)
-            .distinct()
-            .order_by("-year")[:count]
+            .first()
         )
-        # The request is exact: do not fabricate a missing year or silently
-        # replace it with an older year.
-        return sorted(available) if len(available) == count else None
+        if latest is None:
+            return None
+        # "Five latest years" means a consecutive calendar window. Missing
+        # data is reported later; it must never be replaced by an older year.
+        return list(range(latest - count + 1, latest + 1))
 
     explicit_year = re.search(r"\b(20\d{2})\b", q)
     return [int(explicit_year.group(1))] if explicit_year else None
@@ -206,8 +237,11 @@ def _series_answer(series, title, missing=None):
         source = entry.get("source") or "Rapport HPS"
         if entry.get("page"):
             source += f", p. {entry['page']}"
-        value = f"{float(entry['value']) / 1_000_000:,.1f}".replace(",", " ").replace(".", ",")
-        lines.append(f"| {entry['year']} | {value} M MAD | {source} |")
+        if "(%)" in title:
+            value = f"{float(entry['value']):.2f}".replace(".", ",") + " %"
+        else:
+            value = f"{float(entry['value']) / 1_000_000:,.1f}".replace(",", " ").replace(".", ",") + " M MAD"
+        lines.append(f"| {entry['year']} | {value} | {source} |")
     if missing:
         lines.extend(("", f"Donnée non disponible pour : {', '.join(map(str, missing))}."))
     else:
@@ -221,6 +255,11 @@ def _render_from_history(details, history):
         return None
     if len(details["colors"]) > 1 and len(details["colors"]) < len(series["labels"]):
         return None
+    # A single explicit colour applies to the complete historical series.
+    # Passing it as a one-item ``colors`` list makes the chart renderer expect
+    # one colour per label and sends the user back to the picker. Keep this
+    # follow-up path consistent with the direct KPI chart path below.
+    chart_colors = details["colors"] if len(details["colors"]) > 1 else None
     chart = chart_tool(
         chart_type=details["chart_type"],
         labels=series["labels"],
@@ -228,7 +267,7 @@ def _render_from_history(details, history):
         title=series["title"],
         ylabel=series["ylabel"],
         color=details["color"],
-        colors=details["colors"],
+        colors=chart_colors,
     )
     if chart.get("error"):
         return None
@@ -357,12 +396,21 @@ def run_chart_workflow(question, history=None):
     metric_key = _canonical_metric(question)
     years = resolve_years(question, metric_key)
     if not years:
+        # A generic request such as "un graphe pour le chiffredaffaires" has a
+        # clear KPI but no period. Use the five latest consecutive years rather
+        # than dropping into the general LLM, which would ask what company this
+        # HPS-specific application is about.
+        years = resolve_years("les cinq dernières années", metric_key)
+    if not years:
         return None
 
-    series = financial_series_tool(question, years)
+    title = CHART_METRIC_LABELS.get(metric_key, "Donnée financière (MAD)")
+    # Same DB-first contract as every KPI path. Missing years trigger focused
+    # hybrid retrieval; values still have to pass quote and plausibility checks
+    # before they can become chart inputs.
+    series = financial_series_tool(title, years)
     found_years = {entry.get("year") for entry in series}
     missing = [year for year in years if year not in found_years]
-    title = CHART_METRIC_LABELS.get(metric_key, "Donnée financière (MAD)")
     chart_series = {
         "labels": [str(entry["year"]) for entry in series],
         "values": [entry["value"] for entry in series],

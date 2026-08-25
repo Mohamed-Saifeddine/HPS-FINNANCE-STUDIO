@@ -14,8 +14,9 @@ from qdrant_client import QdrantClient
 from qdrant_client.models import PointStruct, SparseVector
 
 from documents.models import Document, FinancialMetric
+from documents.services.ollama_config import get_ollama_base_url
 
-OLLAMA_URL = "http://localhost:11434/api/embed"
+OLLAMA_URL = f"{get_ollama_base_url()}/api/embed"
 DENSE_MODEL = "bge-m3"
 
 # Rows reporting a per-share/per-unit figure, or a prior-year figure quoted

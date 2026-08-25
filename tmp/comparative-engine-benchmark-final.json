@@ -1,0 +1,375 @@
+{
+  "summary": {
+    "generated_at": "2026-08-13T08:12:09.734590",
+    "passed": 7,
+    "total": 7,
+    "total_wall_seconds": 24.914,
+    "mean_wall_seconds": 3.559,
+    "median_wall_seconds": 4.004
+  },
+  "cases": [
+    {
+      "case": "single_metric_fast_path",
+      "question": "Compare le chiffre d'affaires entre 2021 et 2025, calcule les variations annuelles, la variation totale et le CAGR.",
+      "success": true,
+      "checks": {
+        "http_ok": true,
+        "answer_present": true,
+        "expected_tools_present": true,
+        "no_generic_default": true,
+        "no_source_placeholder": true
+      },
+      "http_status": 200,
+      "wall_seconds": 0.036,
+      "reported_seconds": 0.0,
+      "workflow_type": null,
+      "timings": {},
+      "tools": [
+        "financial_series_tool"
+      ],
+      "source_count": 5,
+      "chart_series_count": 0,
+      "chart_series_labels": [],
+      "commentary_mode": null,
+      "comparative_status": null,
+      "targeted_search_count": 0,
+      "llm_call_count": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "total_tokens": 0,
+      "llm_calls": [],
+      "answer": "**Analyse financière vérifiée :**\n\n**Chiffre d'affaires (MAD)**\n\n| Année | Valeur | Source |\n|---:|---:|---|\n| 2021 | 796,7 M MAD | **Rapport Annuel 2021, page 30** |\n| 2022 | 1 007,0 M MAD | **Rapport Annuel 2022, page 35** |\n| 2023 | 1 191,5 M MAD | **Rapport Annuel 2023, page 39** |\n| 2024 | 1 204,3 M MAD | **Rapport Annuel 2024, page 70** |\n| 2025 | 1 476,3 M MAD | **Rapport Annuel 2025, page 58** |\n\nVariation totale : **+85,31 %** ; CAGR : **+16,67 %**\n\nEntre 2021 et 2025, le chiffre d'affaires passe de **796,7 M MAD** à **1 476,3 M MAD**, soit une évolution de **+85,31 %**. La progression est continue : aucun recul annuel n'apparaît dans la série. La variation la plus positive intervient en 2025 (+22,58 %), tandis que la moins favorable intervient en 2024 (+1,08 %). Le mouvement s'accélère en 2025 par rapport à l'année précédente. Cette lecture décrit les données publiées ; elle ne permet pas, à elle seule, d'attribuer ces variations à une cause précise.\n\nLes valeurs sont récupérées depuis les lignes financières validées et conservées avec leurs pages sources."
+    },
+    {
+      "case": "multi_metric_comparison",
+      "question": "Compare le chiffre d'affaires et le résultat net entre 2021 et 2025, puis conclus.",
+      "success": true,
+      "checks": {
+        "http_ok": true,
+        "answer_present": true,
+        "expected_tools_present": true,
+        "no_generic_default": true,
+        "no_source_placeholder": true
+      },
+      "http_status": 200,
+      "wall_seconds": 5.273,
+      "reported_seconds": 5.3,
+      "workflow_type": "stategraph_multi_hop",
+      "timings": {
+        "planning": 0.0,
+        "evidence_builder": 0.0,
+        "evidence_verifier": 0.0,
+        "comparative_analysis": 0.0,
+        "financial_commentary": 5.239,
+        "chart": 0.0,
+        "parallel_execution": 0.012,
+        "individual_steps": {
+          "financial_revenue": 0.012,
+          "financial_net_income": 0.011
+        },
+        "total": 5.256
+      },
+      "tools": [
+        "multi_hop_planner",
+        "financial_series_tool",
+        "financial_series_tool",
+        "evidence_verifier",
+        "comparative_analysis_engine",
+        "financial_commentary_engine"
+      ],
+      "source_count": 10,
+      "chart_series_count": 0,
+      "chart_series_labels": [],
+      "commentary_mode": "llm_grounded",
+      "comparative_status": "complete",
+      "targeted_search_count": 0,
+      "llm_call_count": 1,
+      "input_tokens": 5252,
+      "output_tokens": 236,
+      "total_tokens": 5488,
+      "llm_calls": [
+        {
+          "provider": "openai",
+          "model": "gpt-4o-mini-2024-07-18",
+          "purpose": "commentary",
+          "elapsed_seconds": 5.237,
+          "input_tokens": 5252,
+          "output_tokens": 236,
+          "total_tokens": 5488,
+          "fallback_from": null
+        }
+      ],
+      "answer": "Entre 2021 et 2025, le chiffre d'affaires de l'entreprise a connu une forte croissance, passant de 796,7 M MAD à 1 476,3 M MAD, soit une augmentation de 679,7 M MAD, ce qui représente une hausse de 85,31 %. Cette tendance à la hausse est soutenue par un taux de croissance annuel composé (CAGR) de 16,67 % sur la période.\n\nEn revanche, le résultat net a affiché une évolution plus volatile. Il est passé de 98,9 M MAD en 2021 à 105,8 M MAD en 2025, avec une augmentation totale de 6,9 M MAD, soit 7,00 %. Cependant, cette progression masque des fluctuations significatives, notamment une baisse de 14,64 % entre 2022 et 2023, suivie d'une autre baisse de 24,65 % entre 2023 et 2024, avant de rebondir avec une hausse de 40,48 % en 2025. Ces variations soulignent une dynamique moins stable par rapport à la croissance continue du chiffre d'affaires."
+    },
+    {
+      "case": "explained_significant_variances",
+      "question": "Analyse le chiffre d'affaires et le résultat net de 2021 à 2025, identifie les tendances, les années hautes et basses, puis explique les écarts significatifs.",
+      "success": true,
+      "checks": {
+        "http_ok": true,
+        "answer_present": true,
+        "expected_tools_present": true,
+        "no_generic_default": true,
+        "no_source_placeholder": true
+      },
+      "http_status": 200,
+      "wall_seconds": 11.29,
+      "reported_seconds": 11.3,
+      "workflow_type": "stategraph_multi_hop",
+      "timings": {
+        "planning": 0.0,
+        "evidence_builder": 0.002,
+        "evidence_verifier": 0.0,
+        "comparative_analysis": 0.006,
+        "comparative_targeted_retrieval": 5.038,
+        "financial_commentary": 6.193,
+        "chart": 0.0,
+        "parallel_execution": 5.037,
+        "individual_steps": {
+          "financial_revenue": 0.016,
+          "financial_net_income": 0.015,
+          "comparative_driver_1_net_income_2025": 5.037,
+          "comparative_driver_2_revenue_2022": 5.033
+        },
+        "total": 11.261
+      },
+      "tools": [
+        "multi_hop_planner",
+        "financial_series_tool",
+        "financial_series_tool",
+        "retriever_tool",
+        "retriever_tool",
+        "evidence_verifier",
+        "comparative_analysis_engine",
+        "financial_commentary_engine"
+      ],
+      "source_count": 16,
+      "chart_series_count": 0,
+      "chart_series_labels": [],
+      "commentary_mode": "deterministic_guard_fallback",
+      "comparative_status": "complete",
+      "targeted_search_count": 2,
+      "llm_call_count": 1,
+      "input_tokens": 5735,
+      "output_tokens": 443,
+      "total_tokens": 6178,
+      "llm_calls": [
+        {
+          "provider": "openai",
+          "model": "gpt-4o-mini-2024-07-18",
+          "purpose": "commentary",
+          "elapsed_seconds": 6.189,
+          "input_tokens": 5735,
+          "output_tokens": 443,
+          "total_tokens": 6178,
+          "fallback_from": null
+        }
+      ],
+      "answer": "**Commentaire financier vérifié**\n\n**Synthèse comparative**\n- Résultat net suit une tendance **volatile** entre 2021 et 2025, avec une variation de **+7,00 %** et un CAGR de **+1,71 %**. Le point haut est 2022 (117,1 M MAD) et le point bas 2024 (75,3 M MAD).\n- Chiffre d'affaires suit une tendance **croissante** entre 2021 et 2025, avec une variation de **+85,31 %** et un CAGR de **+16,67 %**. Le point haut est 2025 (1 476,3 M MAD) et le point bas 2021 (796,7 M MAD).\n\n**Facteurs explicitement documentés**\n- [Rapport Annuel 2025, p. 53] La filiale affiche également un net redressement de sa rentabilité, avec un résultat net de 33,8 MMAD contre une perte de 13,4 MMAD en 2024, L'intégration opérationnelle et de gouvernance est désormais achevée, et les synergies commerciales entre PowerCARD et les plateformes digitales de CR2 commencent à se matérialiser. En 2025, CR2 contribue pour la première fois sur une année pleine au périmètre consolidé, avec un chiffre d'affaires de 321 MMAD contre 76 MMAD en 2024, année marquée par une consolidation sur quatre mois seulement, Cette évolution reflète à la fois l'effet de périmètre et la bonne tenue de l'activité sous-jacente. **Rapport Annuel 2025, page 53**\n\nLes variations signalées sans facteur associé sont calculées et vérifiées, mais leur cause n'est pas établie par les preuves récupérées."
+    },
+    {
+      "case": "budget_actual_unavailable",
+      "question": "Compare le budget 2024 au chiffre d'affaires réalisé en 2024 et explique l'écart.",
+      "success": true,
+      "checks": {
+        "http_ok": true,
+        "answer_present": true,
+        "expected_tools_present": true,
+        "no_generic_default": true,
+        "no_source_placeholder": true
+      },
+      "http_status": 200,
+      "wall_seconds": 0.023,
+      "reported_seconds": 0.0,
+      "workflow_type": "stategraph_multi_hop",
+      "timings": {
+        "planning": 0.0,
+        "evidence_builder": 0.0,
+        "evidence_verifier": 0.0,
+        "comparative_analysis": 0.0,
+        "chart": 0.0,
+        "parallel_execution": 0.004,
+        "individual_steps": {
+          "financial_revenue": 0.004
+        },
+        "total": 0.008
+      },
+      "tools": [
+        "multi_hop_planner",
+        "financial_series_tool",
+        "evidence_verifier",
+        "comparative_analysis_engine"
+      ],
+      "source_count": 1,
+      "chart_series_count": 0,
+      "chart_series_labels": [],
+      "commentary_mode": null,
+      "comparative_status": "not_available",
+      "targeted_search_count": 0,
+      "llm_call_count": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "total_tokens": 0,
+      "llm_calls": [],
+      "answer": "**Comparaison Budget/Réalisé indisponible.**\n\nLe système possède les valeurs financières réalisées issues des rapports, mais aucune série Budget ou Forecast validée avec une source traçable. Il ne peut donc pas calculer ni expliquer cet écart sans importer la source budgétaire ou prévisionnelle correspondante."
+    },
+    {
+      "case": "multi_series_chart",
+      "question": "Compare le chiffre d'affaires et le résultat net entre 2021 et 2025, puis crée un graphique en courbes bleu et violet.",
+      "success": true,
+      "checks": {
+        "http_ok": true,
+        "answer_present": true,
+        "expected_tools_present": true,
+        "no_generic_default": true,
+        "no_source_placeholder": true
+      },
+      "http_status": 200,
+      "wall_seconds": 4.004,
+      "reported_seconds": 4.0,
+      "workflow_type": "stategraph_multi_hop",
+      "timings": {
+        "planning": 0.0,
+        "evidence_builder": 0.0,
+        "evidence_verifier": 0.0,
+        "comparative_analysis": 0.0,
+        "financial_commentary": 3.862,
+        "chart": 0.099,
+        "parallel_execution": 0.019,
+        "individual_steps": {
+          "financial_revenue": 0.019,
+          "financial_net_income": 0.018
+        },
+        "total": 3.986
+      },
+      "tools": [
+        "multi_hop_planner",
+        "financial_series_tool",
+        "financial_series_tool",
+        "evidence_verifier",
+        "comparative_analysis_engine",
+        "financial_commentary_engine",
+        "chart_tool"
+      ],
+      "source_count": 10,
+      "chart_series_count": 2,
+      "chart_series_labels": [
+        "Résultat net",
+        "Chiffre d'affaires"
+      ],
+      "commentary_mode": "deterministic_guard_fallback",
+      "comparative_status": "complete",
+      "targeted_search_count": 0,
+      "llm_call_count": 1,
+      "input_tokens": 5260,
+      "output_tokens": 271,
+      "total_tokens": 5531,
+      "llm_calls": [
+        {
+          "provider": "openai",
+          "model": "gpt-4o-mini-2024-07-18",
+          "purpose": "commentary",
+          "elapsed_seconds": 3.859,
+          "input_tokens": 5260,
+          "output_tokens": 271,
+          "total_tokens": 5531,
+          "fallback_from": null
+        }
+      ],
+      "answer": "**Commentaire financier vérifié**\n\n**Synthèse comparative**\n- Résultat net suit une tendance **volatile** entre 2021 et 2025, avec une variation de **+7,00 %** et un CAGR de **+1,71 %**. Le point haut est 2022 (117,1 M MAD) et le point bas 2024 (75,3 M MAD).\n- Chiffre d'affaires suit une tendance **croissante** entre 2021 et 2025, avec une variation de **+85,31 %** et un CAGR de **+16,67 %**. Le point haut est 2025 (1 476,3 M MAD) et le point bas 2021 (796,7 M MAD).\n\n**Visualisation**\n\n![Graphique](/api/chart-image/chart_6db17751.png)"
+    },
+    {
+      "case": "report_vintage",
+      "question": "Compare le chiffre d'affaires 2023 publié dans le rapport 2023 avec la valeur 2023 reprise dans le rapport 2024.",
+      "success": true,
+      "checks": {
+        "http_ok": true,
+        "answer_present": true,
+        "expected_tools_present": true,
+        "no_generic_default": true,
+        "no_source_placeholder": true
+      },
+      "http_status": 200,
+      "wall_seconds": 0.03,
+      "reported_seconds": 0.0,
+      "workflow_type": null,
+      "timings": {},
+      "tools": [
+        "comparative_analysis_engine"
+      ],
+      "source_count": 2,
+      "chart_series_count": 0,
+      "chart_series_labels": [],
+      "commentary_mode": null,
+      "comparative_status": null,
+      "targeted_search_count": 0,
+      "llm_call_count": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "total_tokens": 0,
+      "llm_calls": [],
+      "answer": "J'ai comparé les valeurs de l'exercice **2023** reprises dans le rapport 2024 avec celles du rapport 2023.\n\n| Indicateur | Rapport 2024, colonne 2023 | Rapport 2023 | Écart |\n|---|---:|---:|---:|\n| Chiffre d'affaires | 1 116,8 M MAD | 1 191,5 M MAD | -74,7 M MAD |\n\n**Conclusion :** 0 indicateur(s) sur 1 correspondent exactement. Les lignes avec un écart doivent être contrôlées dans les aperçus source.\n\nLa comparaison porte sur les KPI structurés communs aux deux rapports; elle ne prétend pas comparer chaque ligne de toutes les annexes."
+    },
+    {
+      "case": "market_relation",
+      "question": "Mets en relation l'évolution du chiffre d'affaires entre 2021 et 2025 avec la capitalisation boursière actuelle, sans présenter la corrélation comme une causalité.",
+      "success": true,
+      "checks": {
+        "http_ok": true,
+        "answer_present": true,
+        "expected_tools_present": true,
+        "no_generic_default": true,
+        "no_source_placeholder": true
+      },
+      "http_status": 200,
+      "wall_seconds": 4.258,
+      "reported_seconds": 4.2,
+      "workflow_type": "stategraph_multi_hop",
+      "timings": {
+        "planning": 0.0,
+        "evidence_builder": 0.0,
+        "evidence_verifier": 0.0,
+        "comparative_analysis": 0.0,
+        "financial_commentary": 4.22,
+        "chart": 0.0,
+        "parallel_execution": 0.008,
+        "individual_steps": {
+          "financial_revenue": 0.008,
+          "market_1": 0.008
+        },
+        "total": 4.232
+      },
+      "tools": [
+        "multi_hop_planner",
+        "financial_series_tool",
+        "market_data_tool",
+        "evidence_verifier",
+        "comparative_analysis_engine",
+        "financial_commentary_engine"
+      ],
+      "source_count": 5,
+      "chart_series_count": 0,
+      "chart_series_labels": [],
+      "commentary_mode": "deterministic_guard_fallback",
+      "comparative_status": "complete",
+      "targeted_search_count": 0,
+      "llm_call_count": 1,
+      "input_tokens": 3399,
+      "output_tokens": 253,
+      "total_tokens": 3652,
+      "llm_calls": [
+        {
+          "provider": "openai",
+          "model": "gpt-4o-mini-2024-07-18",
+          "purpose": "commentary",
+          "elapsed_seconds": 4.218,
+          "input_tokens": 3399,
+          "output_tokens": 253,
+          "total_tokens": 3652,
+          "fallback_from": null
+        }
+      ],
+      "answer": "**Commentaire financier vérifié**\n\n**Synthèse comparative**\n- Chiffre d'affaires suit une tendance **croissante** entre 2021 et 2025, avec une variation de **+85,31 %** et un CAGR de **+16,67 %**. Le point haut est 2025 (1 476,3 M MAD) et le point bas 2021 (796,7 M MAD).\n\n**Données boursières observées**\n- capitalisation **4,76 Md MAD**, cours **643,03 MAD**, PER **45,03**. Source : stockanalysis.com (https://stockanalysis.com/quote/cbse/HPS/), relevé du 2026-08-13T07:33:15.192478+00:00."
+    }
+  ]
+}

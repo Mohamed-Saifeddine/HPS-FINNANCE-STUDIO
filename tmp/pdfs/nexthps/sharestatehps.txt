@@ -1,0 +1,1815 @@
+Shared AnalysisState — Spécification détaillée pour HPS Finance Studio
+1. Présentation générale
+Le Shared AnalysisState est un objet d’état commun utilisé pendant l’exécution d’une analyse complexe. Il devient la source unique de vérité du workflow.
+Dans l’architecture actuelle de HPS Finance Studio, les agents ReAct disposent d’un état interne temporaire pendant une invocation. Le workflow multi-hop conserve également un état logique local composé du plan, des résultats, des sources, des séries financières et des temps d’exécution. Toutefois, le système ne possède pas encore de StateGraph global partagé avec un checkpointer LangGraph. 
+README.md
+Le Shared AnalysisState ne remplace pas PostgreSQL, Qdrant ou l’historique des conversations. Il représente uniquement l’état d’exécution d’une requête particulière.
+Son objectif est de permettre à tous les nœuds du workflow de :
+lire les informations déjà disponibles ;
+ajouter leurs propres résultats ;
+réutiliser les preuves trouvées par les autres nœuds ;
+centraliser les erreurs et les avertissements ;
+vérifier les informations avant la synthèse ;
+reprendre une analyse interrompue ;
+auditer précisément la construction de la réponse.
+
+⸻
+
+2. Problème actuel
+Le workflow multi-hop actuel suit approximativement cette organisation :
+Question utilisateur
+        ↓
+Détection multi-hop
+        ↓
+Planification avec Qwen3.5
+        ↓
+Validation déterministe du plan
+        ↓
+┌─────────────────────┬──────────────────────┬─────────────────────┐
+│ Recherche documents │ Série financière     │ Marché / valorisation│
+│ Contexte indépendant│ Contexte indépendant │ Contexte indépendant │
+└─────────────────────┴──────────────────────┴─────────────────────┘
+        ↓
+Fusion des résultats dans une structure Python
+        ↓
+Synthèse avec Qwen3.5
+        ↓
+Graphique éventuel
+        ↓
+Réponse
+Cette architecture présente plusieurs avantages :
+les branches sont facilement parallélisables ;
+les erreurs sont isolées ;
+les tâches restent simples ;
+les calculs financiers restent indépendants du LLM ;
+la collecte des preuves est traçable.
+Cependant, elle présente aussi plusieurs limites.
+2.1 Absence de partage pendant l’exécution
+Une branche documentaire qui trouve une information sur une acquisition ne peut pas directement la communiquer à une autre branche pendant son exécution.
+Les résultats sont partagés uniquement après la fin de toutes les branches.
+2.2 Retrievals potentiellement redondants
+Deux étapes documentaires peuvent utiliser des requêtes proches et récupérer les mêmes passages.
+Sans état partagé ni cache commun par requête, les deux branches peuvent recalculer :
+les reformulations ;
+les embeddings ;
+les recherches Qdrant ;
+le reranking ;
+le MMR.
+2.3 Vérification limitée avant la synthèse
+Le workflow rassemble les résultats puis lance la synthèse. Il ne possède pas encore une étape centrale capable de déterminer :
+si toutes les preuves demandées sont disponibles ;
+si deux documents se contredisent ;
+si une relation causale est réellement documentée ;
+si une recherche complémentaire est nécessaire.
+2.4 Reprise après interruption
+Si une erreur survient après plusieurs étapes coûteuses, le workflow ne dispose pas nativement d’un checkpoint permettant de reprendre exactement à l’étape interrompue.
+2.5 État dispersé
+Les informations d’une analyse peuvent être réparties entre :
+les variables Python du workflow ;
+les messages internes d’un agent ReAct ;
+les résultats des outils ;
+les modèles Django d’audit ;
+les objets retournés par l’API.
+Le Shared AnalysisState permet de centraliser ces informations pendant l’exécution.
+
+⸻
+
+3. Objectif du Shared AnalysisState
+Le Shared AnalysisState doit devenir la source unique de vérité de l’analyse en cours.
+Le principe est le suivant :
+Chaque nœud reçoit l’état courant
+        ↓
+Le nœud lit uniquement les champs dont il a besoin
+        ↓
+Le nœud exécute son traitement
+        ↓
+Le nœud retourne uniquement les nouveaux champs ou mises à jour
+        ↓
+LangGraph fusionne les modifications
+        ↓
+Le nœud suivant reçoit l’état enrichi
+Le workflow cible devient :
+Question
+   ↓
+Initialisation de l’état
+   ↓
+SmartRouter
+   ↓
+Normalisation
+   ↓
+Planification
+   ↓
+Validation du plan
+   ↓
+Exécution parallèle des étapes
+   ↓
+AnalysisState enrichi
+   ↓
+Evidence Builder
+   ↓
+Evidence Verifier
+   ↓
+Recherche ciblée si nécessaire
+   ↓
+Calculs déterministes
+   ↓
+Synthèse
+   ↓
+Reviewer
+   ↓
+Confidence Manager
+   ↓
+Graphique
+   ↓
+Persistance et réponse finale
+
+⸻
+
+4. Ce que le Shared AnalysisState ne doit pas remplacer
+4.1 PostgreSQL
+PostgreSQL reste responsable des données persistantes et structurées :
+documents ;
+KPI ;
+données de marché ;
+conversations ;
+interactions des agents ;
+appels d’outils ;
+benchmark ;
+audit.
+Dans l’architecture actuelle, PostgreSQL contient déjà les données structurées et les éléments d’audit. 
+README.md
+Le Shared AnalysisState ne doit pas dupliquer toute cette base. Il doit seulement conserver les références et résultats nécessaires à l’analyse courante.
+4.2 Qdrant
+Qdrant reste responsable :
+des chunks documentaires ;
+des vecteurs denses BGE-M3 ;
+des vecteurs sparse BM25 ;
+des métadonnées documentaires ;
+du retrieval hybride.
+Le Shared AnalysisState ne doit pas stocker la collection Qdrant ni tous les chunks disponibles.
+4.3 Mémoire conversationnelle
+La mémoire conversationnelle concerne plusieurs tours de dialogue.
+Le Shared AnalysisState concerne principalement une exécution ou une analyse complexe.
+Il faut distinguer :
+Conversation Memory
+→ plusieurs questions et réponses
+→ stockée dans PostgreSQL
+
+AnalysisState
+→ une exécution précise
+→ plan, preuves, calculs, erreurs et réponse
+4.4 Clients techniques
+Le Shared AnalysisState ne doit jamais contenir :
+une connexion PostgreSQL ;
+un QuerySet Django ;
+un client Qdrant ;
+un client Ollama ;
+un objet Matplotlib ;
+une image chargée en mémoire ;
+un thread ;
+une future de ThreadPoolExecutor ;
+une fonction Python ;
+un agent LangGraph complet.
+Il doit contenir uniquement des données sérialisables.
+
+⸻
+
+5. Structure générale proposée
+from operator import add
+from typing import Annotated, Any, Literal, TypedDict
+
+
+class AnalysisState(TypedDict, total=False):
+    # =========================================================
+    # 1. Identité de l’exécution
+    # =========================================================
+    request_id: str
+    conversation_id: str | None
+    user_id: str | None
+    state_version: str
+
+    # =========================================================
+    # 2. Requête utilisateur
+    # =========================================================
+    original_question: str
+    resolved_question: str
+    history: list[dict[str, Any]]
+    language: str
+
+    # =========================================================
+    # 3. Routage
+    # =========================================================
+    intent: dict[str, Any]
+    normalized_query: dict[str, Any]
+    selected_workflow: str
+    routing_reason: str
+    requires_clarification: bool
+    clarification_message: str | None
+
+    # =========================================================
+    # 4. Planification
+    # =========================================================
+    raw_plan: dict[str, Any] | None
+    validated_plan: dict[str, Any] | None
+    pending_steps: list[str]
+    running_steps: list[str]
+    completed_steps: Annotated[list[str], add]
+    failed_steps: Annotated[list[str], add]
+
+    # =========================================================
+    # 5. Preuves collectées
+    # =========================================================
+    documentary_evidence: Annotated[list[dict[str, Any]], add]
+    financial_evidence: Annotated[list[dict[str, Any]], add]
+    market_evidence: Annotated[list[dict[str, Any]], add]
+    valuation_evidence: Annotated[list[dict[str, Any]], add]
+
+    # =========================================================
+    # 6. Données structurées et calculs
+    # =========================================================
+    financial_series: dict[str, Any]
+    calculations: Annotated[list[dict[str, Any]], add]
+
+    # =========================================================
+    # 7. Cache partagé au niveau de la requête
+    # =========================================================
+    retrieval_cache: dict[str, Any]
+    tool_result_cache: dict[str, Any]
+
+    # =========================================================
+    # 8. Construction des preuves
+    # =========================================================
+    evidence_pack: dict[str, Any] | None
+    evidence_summary: dict[str, Any] | None
+
+    # =========================================================
+    # 9. Vérification
+    # =========================================================
+    verification_result: dict[str, Any] | None
+    missing_information: Annotated[list[dict[str, Any]], add]
+    contradictions: Annotated[list[dict[str, Any]], add]
+    unsupported_claims: Annotated[list[dict[str, Any]], add]
+
+    # =========================================================
+    # 10. Raisonnement explicite
+    # =========================================================
+    reasoning_records: Annotated[list[dict[str, Any]], add]
+    supported_relations: Annotated[list[dict[str, Any]], add]
+    unsupported_relations: Annotated[list[dict[str, Any]], add]
+
+    # =========================================================
+    # 11. Sources et citations
+    # =========================================================
+    sources: Annotated[list[dict[str, Any]], add]
+    citations: Annotated[list[dict[str, Any]], add]
+
+    # =========================================================
+    # 12. Génération
+    # =========================================================
+    synthesis_input: dict[str, Any] | None
+    answer_draft: str | None
+    reviewed_answer: str | None
+    final_answer: str | None
+
+    # =========================================================
+    # 13. Rapports
+    # =========================================================
+    report_request: dict[str, Any] | None
+    report_plan: dict[str, Any] | None
+    report_sections: dict[str, Any]
+    report_result: dict[str, Any] | None
+
+    # =========================================================
+    # 14. Graphiques
+    # =========================================================
+    chart_request: dict[str, Any] | None
+    chart_result: dict[str, Any] | None
+
+    # =========================================================
+    # 15. Qualité
+    # =========================================================
+    confidence: dict[str, Any] | None
+    warnings: Annotated[list[dict[str, Any]], add]
+    errors: Annotated[list[dict[str, Any]], add]
+
+    # =========================================================
+    # 16. Contrôle du workflow
+    # =========================================================
+    status: Literal[
+        "initialized",
+        "routing",
+        "planning",
+        "executing",
+        "building_evidence",
+        "verifying",
+        "targeted_retrieval",
+        "synthesizing",
+        "reviewing",
+        "generating_chart",
+        "completed",
+        "partial",
+        "failed",
+    ]
+
+    retry_count: int
+    targeted_retrieval_count: int
+    max_targeted_retrievals: int
+
+    # =========================================================
+    # 17. Performance et audit
+    # =========================================================
+    timings: dict[str, Any]
+    llm_usage: dict[str, Any]
+    tool_usage: Annotated[list[dict[str, Any]], add]
+    cache_usage: Annotated[list[dict[str, Any]], add]
+    metadata: dict[str, Any]
+
+⸻
+
+6. Explication détaillée des champs
+6.1 Identité de l’exécution
+request_id
+Identifiant unique de l’analyse.
+Exemple :
+req_20260806_115402_4ea82f
+Il doit être créé au début du workflow.
+Il permet de relier :
+les logs Django ;
+les checkpoints LangGraph ;
+les appels aux outils ;
+les temps d’exécution ;
+les erreurs ;
+la réponse finale.
+Deux questions identiques envoyées au même moment doivent avoir deux request_id différents.
+conversation_id
+Identifiant de la conversation persistée en PostgreSQL.
+Il permet de relier le workflow à l’historique métier.
+Il ne doit pas être utilisé comme identifiant unique d’exécution, car une même conversation contient plusieurs requêtes.
+user_id
+Identifiant de l’utilisateur connecté.
+Ce champ peut être None dans l’architecture actuelle, tant que l’authentification n’est pas encore activée.
+state_version
+Version du schéma du Shared AnalysisState.
+Exemple :
+2.0
+Ce champ est important si la structure évolue.
+Un ancien checkpoint utilisant state_version = 1.0 pourra être détecté et migré avant restauration.
+
+⸻
+
+6.2 Requête utilisateur
+original_question
+Question exacte envoyée par l’utilisateur.
+Elle ne doit jamais être modifiée.
+Exemple :
+Analyse comment les acquisitions et l’expansion internationale
+influencent le chiffre d’affaires entre 2021 et 2025.
+Cette valeur est importante pour :
+l’audit ;
+la comparaison avec la réponse ;
+la reconstruction du workflow ;
+l’évaluation.
+resolved_question
+Version autonome de la question après résolution des références conversationnelles.
+Exemple :
+Question précédente :
+Donne-moi le chiffre d’affaires entre 2021 et 2025.
+Question suivante :
+Et fais une courbe bleue.
+La question résolue pourrait devenir :
+Crée une courbe bleue du chiffre d’affaires de HPS entre 2021 et 2025.
+Cette résolution ne doit pas nécessairement utiliser Qwen si les informations du tour précédent sont déjà structurées.
+history
+Historique utile de la conversation.
+Il ne faut pas envoyer automatiquement tout l’historique à tous les nœuds.
+Le champ peut contenir :
+[
+  {
+    "role": "user",
+    "content": "Donne-moi le chiffre d’affaires entre 2021 et 2025."
+  },
+  {
+    "role": "assistant",
+    "content": "..."
+  }
+]
+Le Router peut lire cet historique.
+Le nœud financier n’a généralement besoin que de resolved_question, du KPI et des années.
+language
+Langue de la question et de la réponse attendue.
+Exemples :
+fr
+en
+Elle permet d’éviter que chaque agent redétecte la langue.
+
+⸻
+
+6.3 Routage
+intent
+Représentation structurée de l’intention.
+Exemple :
+{
+  "primary_intent": "multi_hop_analysis",
+  "secondary_intents": [
+    "financial_trend",
+    "documentary_explanation",
+    "risk_analysis",
+    "chart_generation"
+  ],
+  "topics": [
+    "acquisitions",
+    "international_expansion",
+    "revenue",
+    "integration_risk"
+  ],
+  "requires_financial_data": true,
+  "requires_documentary_data": true,
+  "requires_market_data": false,
+  "requires_valuation": false,
+  "requires_chart": true
+}
+normalized_query
+Version normalisée de la question.
+{
+  "company": "HPS",
+  "years": [2021, 2022, 2023, 2024, 2025],
+  "metrics": ["revenue"],
+  "concepts": [
+    "acquisition",
+    "international_expansion",
+    "integration_risk"
+  ],
+  "relation_type": "influence",
+  "chart": {
+    "requested": true,
+    "type": "bar",
+    "colors": []
+  }
+}
+selected_workflow
+Valeurs possibles :
+fast_metric
+fast_market
+fast_chart
+financial_agent
+document_agent
+mixed_parallel
+multi_hop
+supervisor
+report_generation
+clarification
+Les chemins rapides doivent continuer à fonctionner en dehors du StateGraph complexe lorsque c’est plus efficace.
+HPS Finance Studio possède déjà des chemins directs pour les KPI, les données de marché et certains graphiques sans appel LLM. 
+README.md
+routing_reason
+Justification du choix.
+Exemple :
+Le workflow multi-hop a été sélectionné parce que la question contient
+une relation d’influence et porte sur trois familles de sujets :
+acquisitions, chiffre d’affaires et risques d’intégration.
+Ce champ est utile pour l’audit et le débogage.
+requires_clarification
+Booléen indiquant si la question est trop vague.
+clarification_message
+Question à renvoyer à l’utilisateur.
+Exemple :
+Quel KPI souhaitez-vous analyser et sur quelle période ?
+
+⸻
+
+6.4 Planification
+raw_plan
+Plan brut produit par le Planner LLM.
+{
+  "objective": "Analyser la relation entre croissance externe, revenus et risques",
+  "steps": [
+    {
+      "id": "doc_acquisition",
+      "kind": "document_search",
+      "query": "Acquisitions et croissance externe de HPS",
+      "years": [2021, 2022, 2023, 2024, 2025]
+    },
+    {
+      "id": "doc_integration_risks",
+      "kind": "document_search",
+      "query": "Risques d’intégration liés aux acquisitions",
+      "years": [2021, 2022, 2023, 2024, 2025]
+    },
+    {
+      "id": "financial_revenue",
+      "kind": "financial_series",
+      "metric": "revenue",
+      "years": [2021, 2022, 2023, 2024, 2025]
+    }
+  ]
+}
+validated_plan
+Plan validé par le code.
+La validation doit contrôler :
+les types d’étapes autorisés ;
+les KPI réellement présents dans la question ;
+les années ;
+le nombre maximal d’étapes ;
+les identifiants uniques ;
+les concepts demandés ;
+les dépendances ;
+les doublons.
+Le workflow actuel autorise déjà uniquement :
+document_search
+financial_series
+market_snapshot
+valuation
+et filtre les plans contre les concepts non demandés. 
+README.md
+pending_steps
+Étapes validées qui n’ont pas encore été exécutées.
+[
+  "doc_acquisition",
+  "doc_integration_risks",
+  "financial_revenue"
+]
+running_steps
+Étapes actuellement en cours.
+Ce champ est surtout utile pour :
+le streaming d’état ;
+l’affichage frontend ;
+l’observabilité.
+completed_steps
+Étapes terminées avec succès.
+failed_steps
+Étapes terminées avec erreur définitive.
+Ces champs permettent de reprendre une analyse depuis un checkpoint.
+
+⸻
+
+6.5 Preuves documentaires
+documentary_evidence
+Liste des preuves qualitatives issues de Qdrant.
+Structure recommandée :
+{
+  "evidence_id": "doc_acquisition:0",
+  "step_id": "doc_acquisition",
+  "evidence_type": "management_statement",
+  "topic": "acquisition",
+  "statement": "HPS a poursuivi sa stratégie de croissance externe...",
+  "year": 2024,
+  "document_id": 42,
+  "document_title": "Rapport annuel HPS 2024",
+  "document_type": "annual_report",
+  "page": 54,
+  "section": "Stratégie et développement",
+  "section_type": "strategy",
+  "scope": "group",
+  "language": "fr",
+  "citation": "HPS a poursuivi sa stratégie de croissance externe...",
+  "retrieval_method": "advanced",
+  "dense_rank": 3,
+  "sparse_rank": 1,
+  "rrf_score": 0.036,
+  "reranker_rank": 1,
+  "reranker_score": 8.72,
+  "verified": false,
+  "verification_status": "pending"
+}
+Le score RRF ou le score du reranker ne doit pas être transformé en pourcentage de confiance. Ton architecture applique déjà cette règle. 
+README.md
+
+⸻
+
+6.6 Preuves financières
+financial_evidence
+Liste des KPI validés récupérés depuis PostgreSQL.
+{
+  "evidence_id": "financial:revenue:2024",
+  "step_id": "financial_revenue",
+  "evidence_type": "financial_metric",
+  "metric": "revenue",
+  "label": "Chiffre d’affaires",
+  "year": 2024,
+  "value": 1204.3,
+  "unit": "million",
+  "currency": "MAD",
+  "scope": "consolidated",
+  "document_id": 42,
+  "document_title": "Rapport annuel HPS 2024",
+  "page": 105,
+  "section": "États financiers consolidés",
+  "citation": "Chiffre d’affaires : 1 204,3 MMAD",
+  "extraction_method": "llm",
+  "reliable": true,
+  "quality_note": "",
+  "verified": true
+}
+Les preuves financières ne doivent jamais être modifiées par le Synthesizer.
+Le LLM peut commenter une valeur, mais il ne doit pas :
+changer le chiffre ;
+changer l’année ;
+changer l’unité ;
+changer le scope ;
+inventer une valeur absente.
+Le README définit déjà le principe selon lequel le LLM n’est jamais la source d’un chiffre financier et une valeur absente reste absente. 
+README.md
+
+⸻
+
+6.7 Preuves de marché
+market_evidence
+{
+  "evidence_id": "market:hps:20260806",
+  "symbol": "HPS",
+  "price": 612.0,
+  "currency": "MAD",
+  "market_cap": 4500000000,
+  "pe_ratio": 24.3,
+  "eps": 25.18,
+  "beta": 0.76,
+  "dividend_yield": 1.9,
+  "retrieved_at": "2026-08-06T09:00:00+01:00",
+  "source": "stockanalysis.com",
+  "is_stale": false
+}
+Chaque donnée de marché doit conserver sa date de récupération.
+
+⸻
+
+6.8 Preuves de valorisation
+valuation_evidence
+{
+  "evidence_id": "valuation:ev_ebitda:2025",
+  "metric": "ev_ebitda",
+  "value": 14.8,
+  "components": {
+    "market_cap": 4500.0,
+    "net_debt": 600.0,
+    "enterprise_value": 5100.0,
+    "ebitda": 344.5
+  },
+  "formula": "enterprise_value / ebitda",
+  "unit": "multiple",
+  "computed_by": "python",
+  "verified": true
+}
+Si une composante est absente, le résultat ne doit pas être calculé.
+
+⸻
+
+6.9 Séries financières
+financial_series
+Structure recommandée :
+{
+  "revenue": {
+    "metric": "revenue",
+    "label": "Chiffre d’affaires",
+    "unit": "million",
+    "currency": "MAD",
+    "scope": "consolidated",
+    "requested_years": [2021, 2022, 2023, 2024, 2025],
+    "values": [
+      {
+        "year": 2021,
+        "value": 796.7,
+        "evidence_id": "financial:revenue:2021"
+      },
+      {
+        "year": 2022,
+        "value": 1007.0,
+        "evidence_id": "financial:revenue:2022"
+      },
+      {
+        "year": 2023,
+        "value": 1191.5,
+        "evidence_id": "financial:revenue:2023"
+      },
+      {
+        "year": 2024,
+        "value": 1204.3,
+        "evidence_id": "financial:revenue:2024"
+      },
+      {
+        "year": 2025,
+        "value": 1476.3,
+        "evidence_id": "financial:revenue:2025"
+      }
+    ],
+    "missing_years": [],
+    "complete": true
+  }
+}
+Il faut conserver :
+les années demandées ;
+les années disponibles ;
+les années manquantes ;
+l’unité ;
+la devise ;
+le scope ;
+les références aux preuves.
+
+⸻
+
+6.10 Calculs
+calculations
+Chaque calcul doit être enregistré sous forme structurée.
+{
+  "calculation_id": "calc:revenue:2021:2025",
+  "type": "growth_and_cagr",
+  "metric": "revenue",
+  "inputs": {
+    "initial_year": 2021,
+    "initial_value": 796.7,
+    "final_year": 2025,
+    "final_value": 1476.3
+  },
+  "results": {
+    "absolute_change": 679.6,
+    "percentage_change": 85.30,
+    "cagr": 16.69
+  },
+  "formula": {
+    "percentage_change": "(final - initial) / abs(initial) * 100",
+    "cagr": "(final / initial) ** (1 / year_difference) - 1"
+  },
+  "valid": true,
+  "validation_messages": [],
+  "computed_by": "python"
+}
+Le système doit enregistrer les raisons d’un calcul refusé.
+{
+  "calculation_id": "calc:net_debt:2020:2025",
+  "type": "cagr",
+  "valid": false,
+  "validation_messages": [
+    "CAGR indisponible car la valeur initiale est négative."
+  ],
+  "computed_by": "python"
+}
+
+⸻
+
+6.11 Cache partagé au niveau de la requête
+retrieval_cache
+Ce cache est limité à une exécution.
+Il évite que deux branches relancent la même recherche.
+Clé possible :
+sha256(
+  normalized_query
+  + years
+  + document_type
+  + language
+  + section_type
+  + scope
+)
+Exemple :
+{
+  "acquisition|2021-2025|annual_report|fr": {
+    "status": "completed",
+    "result_ids": [
+      "doc_acquisition:0",
+      "doc_acquisition:1"
+    ],
+    "created_at": "2026-08-06T11:30:00+01:00"
+  }
+}
+Il est préférable de stocker les références aux preuves plutôt que de dupliquer tout leur contenu.
+tool_result_cache
+Peut conserver les résultats déterministes déjà calculés pendant la requête :
+{
+  "financial_series:revenue:2021-2025": {
+    "metric": "revenue",
+    "state_key": "financial_series.revenue"
+  }
+}
+
+⸻
+
+6.12 Evidence Pack
+evidence_pack
+L’Evidence Pack est produit par l’Evidence Builder.
+Il ne contient pas simplement tous les chunks. Il contient une version organisée et dédupliquée des informations.
+{
+  "objective": "Analyser les liens entre acquisitions, expansion internationale et chiffre d’affaires",
+  "company": "HPS",
+  "period": {
+    "start": 2021,
+    "end": 2025
+  },
+  "topics": {
+    "acquisitions": {
+      "facts": [],
+      "management_statements": [],
+      "events": [],
+      "risks": []
+    },
+    "international_expansion": {
+      "facts": [],
+      "management_statements": [],
+      "regions": []
+    },
+    "revenue": {
+      "series_key": "revenue",
+      "calculation_ids": [
+        "calc:revenue:2021:2025"
+      ]
+    }
+  },
+  "supported_relations": [],
+  "unsupported_relations": [],
+  "contradictions": [],
+  "missing_information": [],
+  "source_ids": []
+}
+Le Synthesizer doit recevoir principalement :
+l’objectif ;
+les faits structurés ;
+les calculs ;
+les relations supportées ;
+les limites ;
+les citations.
+Il ne doit pas recevoir tout le Shared AnalysisState.
+
+⸻
+
+6.13 Vérification
+verification_result
+Exemple :
+{
+  "status": "incomplete",
+  "evidence_coverage": 0.84,
+  "citation_coverage": 1.0,
+  "financial_data_completeness": 1.0,
+  "documentary_coverage": 0.75,
+  "causal_evidence_found": false,
+  "contradiction_count": 0,
+  "unsupported_claim_count": 1,
+  "requires_targeted_retrieval": true,
+  "targeted_queries": [
+    "Contribution explicite des acquisitions à la croissance du chiffre d’affaires"
+  ]
+}
+Le score de confiance ne doit pas être obtenu directement depuis un score de retrieval.
+Il doit être calculé à partir de plusieurs dimensions :
+complétude des données ;
+présence des citations ;
+cohérence des périodes ;
+absence de contradictions ;
+couverture des sous-questions ;
+fiabilité des KPI.
+missing_information
+{
+  "missing_id": "missing:causal_link:acquisition_revenue",
+  "type": "causal_link",
+  "topic": "acquisition_to_revenue",
+  "description": "Les acquisitions et la hausse du chiffre d’affaires sont observées sur la même période, mais aucune preuve ne quantifie leur contribution directe.",
+  "severity": "medium",
+  "required_for_answer": false,
+  "suggested_query": "Contribution des acquisitions à la croissance du chiffre d’affaires"
+}
+contradictions
+{
+  "contradiction_id": "contradiction:revenue:2023",
+  "topic": "revenue",
+  "year": 2023,
+  "source_a": "financial:revenue:2023:consolidated",
+  "source_b": "financial:revenue:2023:recurring",
+  "description": "Deux valeurs sont présentes mais elles utilisent des périmètres différents.",
+  "severity": "high",
+  "resolution": "Conserver la valeur consolidée et signaler la différence de périmètre."
+}
+unsupported_claims
+Exemple :
+{
+  "claim": "Les acquisitions ont causé l’intégralité de la croissance.",
+  "reason": "Aucune preuve explicite ne quantifie cette causalité.",
+  "action": "reject"
+}
+
+⸻
+
+6.14 Reasoning Memory
+Le Shared AnalysisState peut contenir une mémoire de raisonnement explicite.
+Il ne s’agit pas de stocker la chaîne de pensée interne du LLM.
+Il s’agit de stocker des étapes métier auditables :
+{
+  "reasoning_id": "reasoning:1",
+  "type": "relationship_assessment",
+  "question": "Les acquisitions ont-elles influencé les revenus ?",
+  "facts": [
+    "Des acquisitions sont documentées entre 2021 et 2025.",
+    "Le chiffre d’affaires a augmenté sur la même période."
+  ],
+  "calculation_ids": [
+    "calc:revenue:2021:2025"
+  ],
+  "supported_conclusion": "Les acquisitions et la croissance du chiffre d’affaires sont concomitantes.",
+  "unsupported_conclusion": "Les acquisitions expliquent toute la croissance.",
+  "confidence": "medium"
+}
+Cette structure permet d’auditer la différence entre :
+fait déclaré ;
+évolution observée ;
+déduction raisonnable ;
+causalité non supportée.
+
+⸻
+
+6.15 Sources et citations
+sources
+Une source représente un document ou une donnée externe.
+{
+  "source_id": "source:document:42",
+  "source_type": "financial_report",
+  "document_id": 42,
+  "title": "Rapport annuel HPS 2024",
+  "year": 2024,
+  "page": 54,
+  "file_url": "/api/document-file?id=42",
+  "preview_url": "/api/document-preview?id=42&page=54"
+}
+citations
+Une citation représente une preuve textuelle précise.
+{
+  "citation_id": "citation:doc_acquisition:0",
+  "evidence_id": "doc_acquisition:0",
+  "source_id": "source:document:42",
+  "page": 54,
+  "text": "HPS a poursuivi sa stratégie de croissance externe...",
+  "start_offset": null,
+  "end_offset": null
+}
+Cette séparation évite de dupliquer toutes les métadonnées du document dans chaque citation.
+
+⸻
+
+6.16 Génération de la réponse
+synthesis_input
+Objet minimal envoyé à Qwen.
+{
+  "question": "...",
+  "language": "fr",
+  "evidence_pack": {},
+  "calculations": [],
+  "verification": {
+    "status": "complete",
+    "causal_evidence_found": false
+  },
+  "instructions": {
+    "separate_fact_observation_inference": true,
+    "do_not_change_numbers": true,
+    "cite_major_claims": true
+  }
+}
+answer_draft
+Première réponse produite par le Synthesizer.
+reviewed_answer
+Version après vérification rédactionnelle.
+final_answer
+Réponse réellement envoyée au frontend.
+Il est important de conserver les trois versions pour l’audit, mais elles peuvent être stockées en PostgreSQL plutôt que toutes dans un checkpoint permanent si leur taille devient importante.
+
+⸻
+
+6.17 Gestion des rapports
+report_request
+{
+  "requested": true,
+  "template": "executive_financial_analysis",
+  "period": [2021, 2022, 2023, 2024, 2025],
+  "language": "fr",
+  "output_format": "pdf"
+}
+report_plan
+{
+  "sections": [
+    {
+      "id": "executive_summary",
+      "title": "Résumé exécutif",
+      "max_tokens": 350
+    },
+    {
+      "id": "financial_performance",
+      "title": "Performance financière",
+      "max_tokens": 500
+    },
+    {
+      "id": "risks",
+      "title": "Risques",
+      "max_tokens": 400
+    }
+  ]
+}
+report_sections
+{
+  "executive_summary": {
+    "status": "completed",
+    "draft": "...",
+    "reviewed": true,
+    "citation_ids": []
+  }
+}
+
+⸻
+
+6.18 Gestion des graphiques
+chart_request
+{
+  "requested": true,
+  "metric": "revenue",
+  "years": [2021, 2022, 2023, 2024, 2025],
+  "chart_type": "bar",
+  "colors": ["violet", "blue", "turquoise", "grey", "black"]
+}
+chart_result
+{
+  "status": "completed",
+  "filename": "revenue_2021_2025.png",
+  "url": "/api/chart-image/revenue_2021_2025.png",
+  "metric": "revenue",
+  "years": [2021, 2022, 2023, 2024, 2025],
+  "values": [796.7, 1007.0, 1191.5, 1204.3, 1476.3],
+  "generated_by": "matplotlib"
+}
+Le graphique doit utiliser directement la série validée de l’état. Il ne doit pas relancer un retrieval.
+
+⸻
+
+6.19 Qualité et confiance
+confidence
+{
+  "global_score": 0.89,
+  "evidence_coverage": 0.85,
+  "citation_coverage": 1.0,
+  "financial_completeness": 1.0,
+  "documentary_completeness": 0.8,
+  "consistency_score": 0.95,
+  "contradiction_penalty": 0.0,
+  "causality_support": 0.4,
+  "level": "high_with_limitations",
+  "explanation": "Les données financières sont complètes et citées. La relation causale reste non quantifiée."
+}
+Le score global ne doit pas masquer ses composantes.
+warnings
+{
+  "code": "CAUSALITY_NOT_PROVEN",
+  "message": "La simultanéité entre acquisitions et croissance ne constitue pas une preuve causale.",
+  "severity": "medium",
+  "node": "evidence_verifier"
+}
+errors
+{
+  "error_id": "error:document_search:timeout:1",
+  "node": "document_search",
+  "step_id": "doc_integration_risks",
+  "error_type": "ollama_timeout",
+  "message": "La génération des reformulations a dépassé le délai autorisé.",
+  "recoverable": true,
+  "retry_count": 1,
+  "fallback_used": "hybrid_search_without_reformulation",
+  "timestamp": "2026-08-06T11:45:00+01:00"
+}
+
+⸻
+
+7. Reducers LangGraph
+Les reducers déterminent comment LangGraph fusionne les mises à jour produites par plusieurs branches.
+7.1 Listes additives
+Pour les preuves :
+from operator import add
+from typing import Annotated
+
+
+documentary_evidence: Annotated[list[dict], add]
+financial_evidence: Annotated[list[dict], add]
+sources: Annotated[list[dict], add]
+errors: Annotated[list[dict], add]
+Branche A :
+{
+    "documentary_evidence": [
+        {"evidence_id": "acquisition:1"}
+    ]
+}
+Branche B :
+{
+    "documentary_evidence": [
+        {"evidence_id": "risk:1"}
+    ]
+}
+Résultat :
+{
+    "documentary_evidence": [
+        {"evidence_id": "acquisition:1"},
+        {"evidence_id": "risk:1"}
+    ]
+}
+7.2 Déduplication
+Le reducer add ne supprime pas les doublons.
+Un reducer personnalisé est préférable :
+def merge_evidence(
+    current: list[dict] | None,
+    new: list[dict] | None,
+) -> list[dict]:
+    merged: dict[str, dict] = {}
+
+    for item in (current or []) + (new or []):
+        evidence_id = item["evidence_id"]
+
+        if evidence_id not in merged:
+            merged[evidence_id] = item
+            continue
+
+        existing = merged[evidence_id]
+
+        if item.get("reranker_rank", 9999) < existing.get(
+            "reranker_rank", 9999
+        ):
+            merged[evidence_id] = item
+
+    return list(merged.values())
+7.3 Fusion des séries financières
+def merge_financial_series(
+    current: dict | None,
+    new: dict | None,
+) -> dict:
+    result = dict(current or {})
+
+    for metric, series in (new or {}).items():
+        if metric not in result:
+            result[metric] = series
+            continue
+
+        current_values = {
+            item["year"]: item
+            for item in result[metric].get("values", [])
+        }
+
+        for item in series.get("values", []):
+            current_values[item["year"]] = item
+
+        result[metric]["values"] = sorted(
+            current_values.values(),
+            key=lambda item: item["year"],
+        )
+
+        requested = set(
+            result[metric].get("requested_years", [])
+        )
+
+        available = {
+            item["year"]
+            for item in result[metric]["values"]
+        }
+
+        result[metric]["missing_years"] = sorted(
+            requested - available
+        )
+
+        result[metric]["complete"] = not bool(
+            result[metric]["missing_years"]
+        )
+
+    return result
+7.4 Fusion des timings
+def merge_timings(
+    current: dict | None,
+    new: dict | None,
+) -> dict:
+    result = dict(current or {})
+
+    for key, value in (new or {}).items():
+        result[key] = value
+
+    return result
+
+⸻
+
+8. Contrat de modification des champs
+Tous les nœuds ne doivent pas modifier tous les champs.
+Nœud
+Champs lus
+Champs écrits
+Initializer
+entrée API
+identité, question, valeurs par défaut
+SmartRouter
+question, history
+intent, workflow, routing_reason
+Normalizer
+question, intent
+normalized_query
+Planner
+normalized_query
+raw_plan
+Plan Validator
+raw_plan, normalized_query
+validated_plan, pending_steps
+Document Node
+étape documentaire
+documentary_evidence, citations, sources
+Financial Node
+KPI, années
+financial_evidence, financial_series
+Market Node
+demande marché
+market_evidence
+Valuation Node
+KPI, marché
+valuation_evidence, calculations
+Calculator
+financial_series
+calculations
+Evidence Builder
+toutes les preuves
+evidence_pack
+Evidence Verifier
+evidence_pack
+verification_result, missing_information
+Targeted Retrieval
+missing_information
+nouvelles preuves
+Reasoning Node
+evidence_pack
+reasoning_records
+Synthesizer
+synthesis_input
+answer_draft
+Reviewer
+answer_draft, preuves
+reviewed_answer, unsupported_claims
+Confidence Manager
+verification, preuves
+confidence
+Chart Node
+financial_series, demande
+chart_result
+Finalizer
+état complet
+final_answer, status
+Audit Node
+état complet
+persistance PostgreSQL
+Cette séparation doit être documentée et testée.
+
+⸻
+
+9. Exécution parallèle avec un état partagé
+Le terme « état partagé » ne signifie pas que plusieurs threads doivent modifier simultanément le même dictionnaire Python.
+Dans LangGraph, chaque branche doit retourner une mise à jour indépendante.
+Exemple :
+État avant parallélisation
+        ↓
+┌──────────────────┬─────────────────┬──────────────────┐
+│ Document Node A  │ Document Node B │ Financial Node   │
+└──────────────────┴─────────────────┴──────────────────┘
+        ↓                 ↓                 ↓
+Mise à jour A       Mise à jour B     Mise à jour C
+        ↓                 ↓                 ↓
+        └──────── Fusion par reducers ──────┘
+                          ↓
+                 Nouvel AnalysisState
+Cette approche évite les mutations concurrentes.
+
+⸻
+
+10. Exemple de nœud d’initialisation
+from uuid import uuid4
+
+
+def initialize_analysis_state(input_data: dict) -> dict:
+    return {
+        "request_id": str(uuid4()),
+        "conversation_id": input_data.get("conversation_id"),
+        "user_id": input_data.get("user_id"),
+        "state_version": "2.0",
+
+        "original_question": input_data["question"],
+        "resolved_question": input_data["question"],
+        "history": input_data.get("history", []),
+        "language": input_data.get("language", "fr"),
+
+        "intent": {},
+        "normalized_query": {},
+        "selected_workflow": "",
+        "routing_reason": "",
+        "requires_clarification": False,
+        "clarification_message": None,
+
+        "raw_plan": None,
+        "validated_plan": None,
+        "pending_steps": [],
+        "running_steps": [],
+        "completed_steps": [],
+        "failed_steps": [],
+
+        "documentary_evidence": [],
+        "financial_evidence": [],
+        "market_evidence": [],
+        "valuation_evidence": [],
+
+        "financial_series": {},
+        "calculations": [],
+
+        "retrieval_cache": {},
+        "tool_result_cache": {},
+
+        "evidence_pack": None,
+        "evidence_summary": None,
+
+        "verification_result": None,
+        "missing_information": [],
+        "contradictions": [],
+        "unsupported_claims": [],
+
+        "reasoning_records": [],
+        "supported_relations": [],
+        "unsupported_relations": [],
+
+        "sources": [],
+        "citations": [],
+
+        "synthesis_input": None,
+        "answer_draft": None,
+        "reviewed_answer": None,
+        "final_answer": None,
+
+        "report_request": None,
+        "report_plan": None,
+        "report_sections": {},
+        "report_result": None,
+
+        "chart_request": None,
+        "chart_result": None,
+
+        "confidence": None,
+        "warnings": [],
+        "errors": [],
+
+        "status": "initialized",
+        "retry_count": 0,
+        "targeted_retrieval_count": 0,
+        "max_targeted_retrievals": 1,
+
+        "timings": {},
+        "llm_usage": {},
+        "tool_usage": [],
+        "cache_usage": [],
+        "metadata": {},
+    }
+
+⸻
+
+11. Exemple de nœud financier
+def financial_series_node(
+    state: AnalysisState,
+    step: dict,
+) -> dict:
+    metric = step["metric"]
+    years = step["years"]
+
+    result = financial_series_service.get_series(
+        metric=metric,
+        years=years,
+        reliable_only=True,
+    )
+
+    evidence = [
+        {
+            "evidence_id": f"financial:{metric}:{item.year}",
+            "step_id": step["id"],
+            "evidence_type": "financial_metric",
+            "metric": metric,
+            "year": item.year,
+            "value": item.value,
+            "unit": item.unit,
+            "currency": item.currency,
+            "scope": item.scope,
+            "document_id": item.document_id,
+            "document_title": item.document_title,
+            "page": item.page,
+            "section": item.section,
+            "citation": item.citation,
+            "extraction_method": item.extraction_method,
+            "reliable": item.reliable,
+            "quality_note": item.quality_note,
+            "verified": item.reliable,
+        }
+        for item in result.items
+    ]
+
+    series = {
+        metric: {
+            "metric": metric,
+            "unit": result.unit,
+            "currency": result.currency,
+            "scope": result.scope,
+            "requested_years": years,
+            "values": [
+                {
+                    "year": item.year,
+                    "value": item.value,
+                    "evidence_id": f"financial:{metric}:{item.year}",
+                }
+                for item in result.items
+            ],
+            "missing_years": result.missing_years,
+            "complete": not bool(result.missing_years),
+        }
+    }
+
+    return {
+        "financial_evidence": evidence,
+        "financial_series": series,
+        "sources": result.sources,
+        "completed_steps": [step["id"]],
+        "tool_usage": [
+            {
+                "tool": "financial_series_tool",
+                "step_id": step["id"],
+                "success": True,
+                "metric": metric,
+                "years": years,
+            }
+        ],
+    }
+
+⸻
+
+12. Exemple de nœud documentaire
+def document_search_node(
+    state: AnalysisState,
+    step: dict,
+) -> dict:
+    cache_key = build_retrieval_cache_key(
+        query=step["query"],
+        years=step.get("years"),
+        filters=step.get("filters"),
+    )
+
+    cached = state.get("retrieval_cache", {}).get(cache_key)
+
+    if cached:
+        return {
+            "documentary_evidence": cached["evidence"],
+            "sources": cached["sources"],
+            "completed_steps": [step["id"]],
+            "cache_usage": [
+                {
+                    "cache": "request_retrieval_cache",
+                    "key": cache_key,
+                    "hit": True,
+                }
+            ],
+        }
+
+    results = search_advanced(
+        query=step["query"],
+        years=step.get("years"),
+        filters=step.get("filters"),
+    )
+
+    evidence = []
+
+    for index, item in enumerate(results):
+        evidence.append(
+            {
+                "evidence_id": (
+                    f"{step['id']}:{item['document_id']}:"
+                    f"{item['page_number']}:{index}"
+                ),
+                "step_id": step["id"],
+                "evidence_type": "documentary_passage",
+                "topic": step.get("topic"),
+                "statement": item["content_text"],
+                "year": item.get("year"),
+                "document_id": item["document_id"],
+                "document_title": item.get("document_title"),
+                "document_type": item.get("document_type"),
+                "page": item.get("page_number"),
+                "section": item.get("section"),
+                "section_type": item.get("section_type"),
+                "scope": item.get("scope"),
+                "language": item.get("language"),
+                "citation": item["content_text"],
+                "retrieval_method": "advanced",
+                "rrf_score": item.get("rrf_score"),
+                "reranker_rank": item.get("reranker_rank"),
+                "reranker_score": item.get("reranker_score"),
+                "verified": False,
+                "verification_status": "pending",
+            }
+        )
+
+    sources = build_sources(results)
+
+    return {
+        "documentary_evidence": evidence,
+        "sources": sources,
+        "completed_steps": [step["id"]],
+        "retrieval_cache": {
+            cache_key: {
+                "evidence": evidence,
+                "sources": sources,
+            }
+        },
+        "cache_usage": [
+            {
+                "cache": "request_retrieval_cache",
+                "key": cache_key,
+                "hit": False,
+            }
+        ],
+    }
+
+⸻
+
+13. Boucle de recherche ciblée
+L’un des principaux avantages du StateGraph est la possibilité de créer une boucle contrôlée.
+def route_after_verification(
+    state: AnalysisState,
+) -> str:
+    verification = state.get("verification_result") or {}
+
+    if verification.get("status") == "complete":
+        return "synthesize"
+
+    needs_retrieval = verification.get(
+        "requires_targeted_retrieval",
+        False,
+    )
+
+    attempts = state.get("targeted_retrieval_count", 0)
+    maximum = state.get("max_targeted_retrievals", 1)
+
+    if needs_retrieval and attempts < maximum:
+        return "targeted_retrieval"
+
+    return "synthesize_with_warning"
+Workflow :
+Evidence Builder
+        ↓
+Evidence Verifier
+        ↓
+Preuves suffisantes ?
+    ├── Oui
+    │     ↓
+    │  Synthèse
+    │
+    └── Non
+          ↓
+    Limite atteinte ?
+       ├── Non
+       │    ↓
+       │ Recherche ciblée
+       │    ↓
+       │ Evidence Builder
+       │    ↓
+       │ Evidence Verifier
+       │
+       └── Oui
+            ↓
+       Synthèse avec avertissement
+Le nombre de boucles doit être limité.
+Recommandation :
+Question multi-hop : maximum 1 recherche complémentaire
+Rapport complet : maximum 2 recherches complémentaires
+
+⸻
+
+14. Persistance avec un checkpointer
+Le Shared AnalysisState peut être utilisé sans persistance, mais un checkpointer permet :
+de reprendre une analyse interrompue ;
+d’inspecter l’état après chaque nœud ;
+de ne pas relancer les étapes terminées ;
+de permettre une validation humaine ;
+de conserver un audit du workflow.
+Options :
+InMemorySaver
+PostgresSaver
+Pour HPS Finance Studio, PostgreSQL est le choix le plus naturel.
+Configuration conceptuelle :
+builder = StateGraph(AnalysisState)
+
+# Ajout des nœuds et des transitions...
+
+graph = builder.compile(
+    checkpointer=postgres_checkpointer,
+)
+Invocation :
+config = {
+    "configurable": {
+        "thread_id": conversation_id,
+        "checkpoint_ns": "hps_financial_analysis",
+    }
+}
+
+result = graph.invoke(
+    initial_state,
+    config=config,
+)
+Le thread_id peut être basé sur :
+conversation_id + request_id
+afin de ne pas mélanger plusieurs analyses d’une même conversation.
+
+⸻
+
+15. Taille et sérialisation de l’état
+Le Shared AnalysisState doit rester relativement compact.
+À stocker
+identifiants ;
+métadonnées ;
+extraits utiles ;
+références vers les documents ;
+preuves sélectionnées ;
+séries financières ;
+calculs ;
+erreurs ;
+résultats structurés.
+À ne pas stocker
+PDF complet ;
+images encodées en base64 ;
+tous les chunks candidats ;
+prompts répétés inutilement ;
+sorties complètes des modèles vision ;
+objets techniques non sérialisables.
+Recommandation
+Pour les documents, stocker :
+{
+  "chunk_id": "...",
+  "document_id": 42,
+  "page": 54,
+  "excerpt": "...",
+  "score": 8.72
+}
+et récupérer le contenu complet seulement lorsque cela est nécessaire.
+
+⸻
+
+16. Gestion des mutations
+Il faut éviter de modifier l’état en place.
+À éviter :
+def bad_node(state):
+    state["sources"].append(new_source)
+    return state
+Recommandé :
+def good_node(state):
+    return {
+        "sources": [new_source]
+    }
+LangGraph et les reducers sont responsables de la fusion.
+Cette approche facilite :
+le débogage ;
+les checkpoints ;
+l’exécution parallèle ;
+les tests unitaires ;
+la compréhension des changements.
+
+⸻
+
+17. Migration progressive
+Il ne faut pas supprimer immédiatement le multi-hop actuel.
+Phase 1 — Modèles partagés
+Créer :
+backend/documents/services/agent/state/
+    analysis_state.py
+    evidence_models.py
+    planning_models.py
+    verification_models.py
+Phase 2 — Adaptateurs
+Transformer les sorties actuelles de _execute_step() en structures compatibles avec le nouvel état.
+Créer par exemple :
+step_result_adapter.py
+Phase 3 — Nouveau workflow
+Créer :
+stateful_multi_hop_workflow.py
+Conserver :
+multi_hop_workflow.py
+Phase 4 — Feature flag
+USE_STATEFUL_MULTIHOP=false
+Puis :
+if settings.USE_STATEFUL_MULTIHOP:
+    return run_stateful_multihop(...)
+return run_current_multihop(...)
+Phase 5 — Tests comparatifs
+Comparer les deux versions sur les mêmes questions.
+Mesurer :
+qualité de la réponse ;
+précision des citations ;
+latence ;
+nombre d’appels Qwen ;
+nombre de recherches ;
+taille du prompt ;
+taille du checkpoint ;
+taux d’erreur ;
+taux de reprise réussie ;
+nombre de contradictions détectées.
+Phase 6 — Activation ciblée
+Commencer avec :
+les vraies questions multi-hop ;
+les analyses longues ;
+les futurs rapports ;
+les requêtes nécessitant une vérification.
+Ne pas faire passer les KPI simples par ce workflow.
+
+⸻
+
+18. Tests nécessaires
+Test d’initialisation
+Vérifier que tous les champs obligatoires sont créés.
+Test de fusion parallèle
+Lancer deux branches documentaires et vérifier qu’aucune preuve n’est écrasée.
+Test de déduplication
+Deux branches retournent la même preuve. Une seule preuve doit être conservée.
+Test de série financière
+Deux nœuds retournent des années différentes du même KPI. La série finale doit contenir toutes les années.
+Test de reprise
+Interrompre le workflow après le retrieval puis le reprendre sans relancer les étapes déjà terminées.
+Test de contradiction
+Injecter deux valeurs différentes pour une même année et vérifier que la contradiction est enregistrée.
+Test de causalité
+Fournir une corrélation temporelle sans preuve explicite. Le système doit refuser d’affirmer une causalité.
+Test de boucle
+Le Verifier demande une recherche ciblée. Vérifier que la boucle ne dépasse pas la limite.
+Test de sérialisation
+Vérifier que l’ensemble de l’état peut être converti en JSON.
+Test de taille
+Vérifier que les checkpoints ne grossissent pas excessivement avec les chunks.
+
+⸻
+
+19. Architecture cible complète
+Utilisateur
+    ↓
+API Django /api/ask
+    ↓
+Initialisation AnalysisState
+    ↓
+SmartRouter
+    ↓
+Normalisation de la requête
+    ↓
+Sélection du workflow
+    ↓
+Planner multi-hop
+    ↓
+Validation déterministe du plan
+    ↓
+┌────────────────────────────────────────────────┐
+│            Exécution parallèle                 │
+│                                                │
+│ Document Search  Financial Series  Market      │
+│       ↓                ↓             ↓         │
+│ Documentary      Financial        Market       │
+│ Evidence         Evidence         Evidence     │
+└────────────────────────────────────────────────┘
+    ↓
+Fusion par reducers
+    ↓
+Shared AnalysisState enrichi
+    ↓
+Calculs Python
+    ↓
+Evidence Builder
+    ↓
+Evidence Verifier
+    ↓
+Informations manquantes ?
+    ├── Oui → Targeted Retrieval
+    │                ↓
+    │         Evidence Builder
+    │                ↓
+    │         Evidence Verifier
+    │
+    └── Non
+          ↓
+Reasoning Records
+          ↓
+Synthesizer Qwen3.5
+          ↓
+Reviewer
+          ↓
+Confidence Manager
+          ↓
+Chart Generator
+          ↓
+Audit PostgreSQL
+          ↓
+Réponse finale
+
+⸻
+
+20. Bénéfice réel pour HPS Finance Studio
+Le Shared AnalysisState ne rendra pas automatiquement Qwen3.5 plus puissant. Il améliore surtout l’organisation et le contrôle de ce que le modèle reçoit.
+Les bénéfices attendus sont :
+centralisation de toutes les preuves ;
+réduction des retrievals redondants ;
+partage des résultats entre les nœuds ;
+meilleure séparation entre données, calculs, preuves et génération ;
+détection des informations manquantes ;
+détection des contradictions ;
+recherche complémentaire ciblée ;
+reprise après interruption ;
+meilleure observabilité ;
+audit complet ;
+base solide pour l’Evidence Builder ;
+base solide pour l’Evidence Verifier ;
+base solide pour le Report Generator V2 ;
+possibilité future de validation humaine ;
+meilleure maîtrise des hallucinations.
+Le Shared AnalysisState doit principalement être utilisé pour les workflows complexes. Les chemins rapides actuels pour les KPI structurés, les données de marché et les graphiques déterministes doivent rester directs, car ils constituent déjà un point fort de HPS Finance Studio.

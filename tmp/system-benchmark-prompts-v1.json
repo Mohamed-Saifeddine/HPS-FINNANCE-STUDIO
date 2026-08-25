@@ -1,0 +1,724 @@
+[
+  {
+    "case": "revenue_2024",
+    "question": "Quel était le chiffre d'affaires de HPS en 2024 ?",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "kpi_lookup",
+    "workflow": "financial_workflow",
+    "tools": [
+      "financial_series_tool"
+    ],
+    "wall_seconds": 0.029,
+    "reported_seconds": 0.0,
+    "answer_characters": 101,
+    "source_count": 1,
+    "answer": "Le chiffre d'affaires de HPS en 2024 était de **1 204,3 M MAD**, selon le Rapport Annuel 2024, p. 70."
+  },
+  {
+    "case": "net_income_2024",
+    "question": "Quel était le résultat net de HPS en 2024 ?",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "kpi_lookup",
+    "workflow": "financial_workflow",
+    "tools": [
+      "financial_series_tool"
+    ],
+    "wall_seconds": 0.007,
+    "reported_seconds": 0.0,
+    "answer_characters": 92,
+    "source_count": 1,
+    "answer": "Le résultat net de HPS en 2024 était de **75,3 M MAD**, selon le Rapport Annuel 2024, p. 97."
+  },
+  {
+    "case": "ebitda_2023",
+    "question": "Donne l'EBITDA de HPS en 2023 avec sa source.",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "kpi_lookup",
+    "workflow": "financial_workflow",
+    "tools": [
+      "financial_series_tool"
+    ],
+    "wall_seconds": 0.007,
+    "reported_seconds": 0.0,
+    "answer_characters": 87,
+    "source_count": 1,
+    "answer": "Le EBITDA de HPS en 2023 était de **234,7 M MAD**, selon le Rapport Annuel 2023, p. 39."
+  },
+  {
+    "case": "roe_2024",
+    "question": "Quel était le ROE de HPS en 2024 ?",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "kpi_lookup",
+    "workflow": "financial_workflow",
+    "tools": [
+      "financial_series_tool"
+    ],
+    "wall_seconds": 0.007,
+    "reported_seconds": 0.0,
+    "answer_characters": 78,
+    "source_count": 1,
+    "answer": "Le ROE de HPS en 2024 était de **9,7 %**, selon le Rapport Annuel 2024, p. 70."
+  },
+  {
+    "case": "roa_2024",
+    "question": "Quel était le ROA de HPS en 2024 ?",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "kpi_lookup",
+    "workflow": "financial_workflow",
+    "tools": [
+      "financial_series_tool"
+    ],
+    "wall_seconds": 0.008,
+    "reported_seconds": 0.0,
+    "answer_characters": 78,
+    "source_count": 1,
+    "answer": "Le ROA de HPS en 2024 était de **3,4 %**, selon le Rapport Annuel 2024, p. 70."
+  },
+  {
+    "case": "net_margin_2024",
+    "question": "Quelle était la marge nette de HPS en 2024 ?",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "kpi_lookup",
+    "workflow": "financial_workflow",
+    "tools": [
+      "financial_series_tool"
+    ],
+    "wall_seconds": 0.007,
+    "reported_seconds": 0.0,
+    "answer_characters": 86,
+    "source_count": 1,
+    "answer": "La marge nette de HPS en 2024 était de **6,2 %**, selon le Rapport Annuel 2024, p. 70."
+  },
+  {
+    "case": "revenue_comparison",
+    "question": "Compare le chiffre d'affaires entre 2021 et 2025 avec variation et CAGR.",
+    "status": 200,
+    "success": false,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": false,
+      "no_source_placeholder": true
+    },
+    "intent": "financial_comparison",
+    "workflow": "financial_workflow",
+    "tools": [
+      "financial_series_tool"
+    ],
+    "wall_seconds": 0.017,
+    "reported_seconds": 0.0,
+    "answer_characters": 539,
+    "source_count": 5,
+    "answer": "**Analyse financière vérifiée :**\n\n**Chiffre d'affaires (MAD)**\n\n| Année | Valeur | Source |\n|---:|---:|---|\n| 2021 | 796,7 M MAD | Rapport Annuel 2021, p. 30 |\n| 2022 | 1 007,0 M MAD | Rapport Annuel 2022, p. 35 |\n| 2023 | 1 191,5 M MAD | Rapport Annuel 2023, p. 39 |\n| 2024 | 1 204,3 M MAD | Rapport Annuel 2024, p. 70 |\n| 2025 | 1 476,3 M MAD | Rapport Annuel 2025, p. 58 |\n\nVariation totale : **+85,31 %** ; CAGR : **+16,67 %**\n\nLes valeurs sont récupérées depuis les lignes financières validées et conservées avec leurs pages sources."
+  },
+  {
+    "case": "market_snapshot",
+    "question": "Donne le cours, la capitalisation, le PER et la date de récupération.",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "market_analysis",
+    "workflow": "market_data",
+    "tools": [
+      "market_data_tool"
+    ],
+    "wall_seconds": 0.012,
+    "reported_seconds": 0.0,
+    "answer_characters": 689,
+    "source_count": 0,
+    "answer": "**Analyse boursière rapide de HPS :**\n\n| Indicateur | Valeur |\n|---|---:|\n| Cours | 635,03 MAD |\n| Capitalisation boursière | 4,70 Md MAD |\n| P/E / PER | 44,43 |\n| EPS | 14,28 |\n| Rendement du dividende | 1,26 % |\n| Beta | -0,03 |\n| Fourchette 52 semaines | 480 - 668 MAD |\n\nLe PER est élevé, ce qui suggère une valorisation exigeante par rapport au résultat net. Le rendement du dividende est limité, donc le titre se lit davantage comme une valeur de croissance que comme une valeur de rendement. Le beta très proche de zéro doit être interprété avec prudence, probablement à cause d'une faible liquidité du titre.\n\nSource : stockanalysis.com, relevé du 2026-08-11T14:50:57.904453+00:00."
+  },
+  {
+    "case": "altman",
+    "question": "Le score Altman Z est-il disponible ? Explique les composants manquants.",
+    "status": 200,
+    "success": false,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": false,
+      "workflow_ok": false,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "multi_hop_analysis",
+    "workflow": "stategraph_multi_hop",
+    "tools": [
+      "multi_hop_planner",
+      "retriever_tool",
+      "valuation_tool"
+    ],
+    "wall_seconds": 161.594,
+    "reported_seconds": 161.6,
+    "answer_characters": 1032,
+    "source_count": 13,
+    "answer": "Le score Altman Z n'est pas directement disponible dans le Financial Evidence Pack. Cependant, il est mentionné qu'il a été calculé avec un score de 3,45 pour l'année 2024, indiquant une zone de sécurité, basé sur les données bilancielles de 2024 et la capitalisation boursière actuelle (external_evidence, scraped_at: 2026-08-11) [calculé].\n\nLes composants nécessaires pour le calcul du score Altman Z incluent généralement :\n\n1. **Le fonds de roulement** : Non spécifié dans les documents.\n2. **Les actifs totaux** : Non spécifié dans les documents.\n3. **Les bénéfices non répartis** : Non spécifié dans les documents.\n4. **La valeur de marché des capitaux propres** : Indiqué par la capitalisation boursière, mais les détails sur la valeur de marché des dettes ne sont pas fournis.\n5. **Les ventes** : Non spécifié dans les documents.\n\nEn résumé, bien que le score Altman Z soit mentionné, les composants spécifiques nécessaires pour le calcul ne sont pas fournis dans le pack, ce qui empêche une analyse complète de sa validité."
+  },
+  {
+    "case": "revenue_chart",
+    "question": "Fais une courbe bleue du chiffre d'affaires entre 2021 et 2025.",
+    "status": 200,
+    "success": false,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": false,
+      "no_source_placeholder": true
+    },
+    "intent": "chart_generation",
+    "workflow": "chart_workflow",
+    "tools": [
+      "financial_series_tool"
+    ],
+    "wall_seconds": 0.016,
+    "reported_seconds": 0.0,
+    "answer_characters": 453,
+    "source_count": 5,
+    "answer": "**Données disponibles pour Chiffre d'affaires (MAD) :**\n\n| Année | Chiffre d'affaires (MAD) | Source |\n|---:|---:|---|\n| 2021 | 796,7 M MAD | Rapport Annuel 2021, p. 30 |\n| 2022 | 1 007,0 M MAD | Rapport Annuel 2022, p. 35 |\n| 2023 | 1 191,5 M MAD | Rapport Annuel 2023, p. 39 |\n| 2024 | 1 204,3 M MAD | Rapport Annuel 2024, p. 70 |\n| 2025 | 1 476,3 M MAD | Rapport Annuel 2025, p. 58 |\n\nChoisissez le type de graphique et une couleur pour chaque année."
+  },
+  {
+    "case": "revenue_typo",
+    "question": "donne moi le chifre dafaire en 2024",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "kpi_lookup",
+    "workflow": "financial_workflow",
+    "tools": [
+      "financial_series_tool"
+    ],
+    "wall_seconds": 0.005,
+    "reported_seconds": 0.0,
+    "answer_characters": 101,
+    "source_count": 1,
+    "answer": "Le chiffre d'affaires de HPS en 2024 était de **1 204,3 M MAD**, selon le Rapport Annuel 2024, p. 70."
+  },
+  {
+    "case": "margin_typo",
+    "question": "donne moi la marge nete en 2024",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "kpi_lookup",
+    "workflow": "financial_workflow",
+    "tools": [
+      "financial_series_tool"
+    ],
+    "wall_seconds": 0.004,
+    "reported_seconds": 0.0,
+    "answer_characters": 86,
+    "source_count": 1,
+    "answer": "La marge nette de HPS en 2024 était de **6,2 %**, selon le Rapport Annuel 2024, p. 70."
+  },
+  {
+    "case": "profitability_ambiguous",
+    "question": "analyse la rentablité en 2024",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "clarification_required",
+    "workflow": "clarification",
+    "tools": [],
+    "wall_seconds": 0.003,
+    "reported_seconds": 0.0,
+    "answer_characters": 147,
+    "source_count": 0,
+    "answer": "J'ai besoin d'une précision avant de lancer l'analyse :\n\n- Par **rentabilité**, souhaitez-vous dire ROE, ROA, marge nette ou marge opérationnelle ?"
+  },
+  {
+    "case": "margin_ambiguous",
+    "question": "Analyse la marge de HPS en 2024.",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "clarification_required",
+    "workflow": "clarification",
+    "tools": [],
+    "wall_seconds": 0.003,
+    "reported_seconds": 0.0,
+    "answer_characters": 158,
+    "source_count": 0,
+    "answer": "J'ai besoin d'une précision avant de lancer l'analyse :\n\n- Par **marge**, souhaitez-vous dire marge nette, marge brute, marge opérationnelle ou marge EBITDA ?"
+  },
+  {
+    "case": "cash_ambiguous",
+    "question": "Analyse le cash de HPS en 2024.",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "clarification_required",
+    "workflow": "clarification",
+    "tools": [],
+    "wall_seconds": 0.002,
+    "reported_seconds": 0.0,
+    "answer_characters": 168,
+    "source_count": 0,
+    "answer": "J'ai besoin d'une précision avant de lancer l'analyse :\n\n- Par **cash**, souhaitez-vous dire trésorerie disponible, cash-flow opérationnel ou flux de trésorerie total ?"
+  },
+  {
+    "case": "powercard_africa",
+    "question": "Que disent les rapports sur la stratégie PowerCARD en Afrique ?",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "document_analysis",
+    "workflow": "document_agent",
+    "tools": [
+      "document_context_tool"
+    ],
+    "wall_seconds": 9.479,
+    "reported_seconds": 9.5,
+    "answer_characters": 1476,
+    "source_count": 5,
+    "answer": "Les rapports d'HPS mettent en avant plusieurs aspects de la stratégie PowerCARD en Afrique :\n\n1. **Intégration et Croissance** : En 2020, HPS a intégré ses solutions PowerCARD auprès de ses clients, enregistrant une augmentation de 4,7% des ventes upselling, avec une croissance notable en Afrique (Rapport Annuel 2020, p. 14).\n\n2. **Offre de Solutions** : HPS propose des solutions de paiement électronique omnicanal PowerCARD adaptées aux besoins spécifiques de chaque client, que ce soit sous un modèle de licence ou SaaS. La R&D est au cœur de la stratégie, représentant en moyenne 14% des revenus (Rapport Semestriel 2020, p. 4).\n\n3. **Performance Commerciale** : En 2022, HPS a connu une forte croissance de ses ventes de projets PowerCARD en Afrique, soutenue par des partenariats avec des groupes mondiaux (Rapport Annuel 2022, p. 16).\n\n4. **Mise en Production** : En 2021, HPS a poursuivi la mise en production de ses solutions PowerCARD en Afrique subsaharienne, notamment au Cameroun, au Tchad, au Congo, en Guinée Équatoriale et au Bénin, consolidant ainsi sa présence sur le continent (Rapport Annuel 2021, p. 14).\n\n5. **Déploiement Technologique** : HPS a également déployé des solutions contactless et de paiement mobile en Afrique, répondant à la demande croissante pour des modules complémentaires (Rapport Annuel 2020, p. 13).\n\nCes éléments montrent une stratégie proactive d'HPS pour renforcer sa position sur le marché africain des paiements électroniques."
+  },
+  {
+    "case": "rse",
+    "question": "Que disent les rapports sur la stratégie RSE de HPS en 2024 ?",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "document_analysis",
+    "workflow": "document_agent",
+    "tools": [
+      "document_context_tool"
+    ],
+    "wall_seconds": 8.263,
+    "reported_seconds": 8.2,
+    "answer_characters": 1495,
+    "source_count": 3,
+    "answer": "En 2024, HPS a mis en place une stratégie RSE structurée autour de plusieurs axes clés. Voici les éléments principaux :\n\n1. **Axes stratégiques de durabilité** : HPS a défini ses axes stratégiques de durabilité en se basant sur un dialogue constructif avec ses parties prenantes, visant à répondre à 9 objectifs de développement durable. Pour cela, une charte RSE a été développée, reposant sur 5 piliers stratégiques, et des ambassadeurs RSE ont été nommés à différents niveaux de l'organisation pour promouvoir ces principes (Rapport Annuel 2024, p. 31).\n\n2. **Gouvernance dédiée** : Un Comité Stratégie & ESG, créé en 2022, supervise le déploiement de la stratégie de durabilité. Ce comité, présidé par le Président du Conseil d'administration, est responsable de l'orientation, du suivi et de l'évaluation des actions en faveur du développement durable, tout en analysant les risques et opportunités liés aux enjeux sociaux, environnementaux et sociétaux (Rapport Annuel 2024, p. 31).\n\n3. **Cohérence avec les attentes des parties prenantes** : Le comité Stratégie & RSE veille à ce que les actions entreprises soient en adéquation avec les attentes des parties prenantes et contribuent positivement à l'empreinte sociale, environnementale et économique de l'entreprise (Rapport Annuel 2024, p. 31).\n\nCes éléments montrent une approche intégrée et proactive de HPS en matière de responsabilité sociétale, avec une gouvernance clairement définie pour assurer l'efficacité de sa stratégie RSE."
+  },
+  {
+    "case": "cyber_risks",
+    "question": "Quels risques de cybersécurité sont mentionnés entre 2023 et 2025 ?",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "document_analysis",
+    "workflow": "document_agent",
+    "tools": [
+      "document_context_tool"
+    ],
+    "wall_seconds": 7.151,
+    "reported_seconds": 7.1,
+    "answer_characters": 1530,
+    "source_count": 3,
+    "answer": "Entre 2023 et 2025, plusieurs risques de cybersécurité sont mentionnés dans les rapports de HPS :\n\n1. **Gestion des risques liés aux tiers** : HPS a mis en place un plan de gestion des risques tiers (Third-Party Risk Management - TPRM) qui inclut la cybersécurité et la protection des données. Ce dispositif vise à identifier, évaluer et atténuer les risques associés aux fournisseurs et partenaires, en se concentrant sur les infrastructures informatiques et les échanges de données sensibles (Rapport Annuel 2024, p. 43).\n\n2. **Vulnérabilités et tests de sécurité** : HPS réalise des mises à jour de sécurité régulières, des tests de pénétration pour identifier les vulnérabilités, et déploie des solutions contre les attaques par déni de service distribué (DDoS). De plus, des sessions de formation sur la cybersécurité sont organisées pour sensibiliser les collaborateurs aux meilleures pratiques (Rapport Annuel 2024, p. 43).\n\n3. **Conformité aux standards de cybersécurité** : L'expansion vers des marchés avancés a entraîné des exigences accrues en matière de sécurité. HPS a renforcé son socle de confiance et obtenu des certifications telles que SOC 2 Type 2 et ISO 22301, qui attestent de la robustesse de ses contrôles internes et de sa capacité à maintenir des services dans des environnements critiques (Rapport Annuel 2025, p. 16).\n\nCes éléments montrent que HPS prend des mesures proactives pour gérer les risques de cybersécurité, en intégrant des pratiques de conformité et de formation dans sa stratégie globale."
+  },
+  {
+    "case": "governance",
+    "question": "Quels engagements de gouvernance sont présentés dans le rapport 2023 ?",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "document_analysis",
+    "workflow": "document_agent",
+    "tools": [
+      "document_context_tool"
+    ],
+    "wall_seconds": 5.916,
+    "reported_seconds": 5.9,
+    "answer_characters": 1110,
+    "source_count": 5,
+    "answer": "Dans le rapport 2023, HPS présente plusieurs engagements de gouvernance, notamment :\n\n1. **Amélioration de la chaîne d'approvisionnement** : HPS s'engage à développer des collaborations à long terme avec ses fournisseurs pour améliorer la qualité de sa chaîne d'approvisionnement, créant ainsi des opportunités durables (Rapport ESG 2023, p. 14).\n\n2. **Charte de conduite pour les fournisseurs** : HPS a établi une charte de conduite en accord avec les principes du Pacte Mondial des Nations Unies, qui énonce des engagements réciproques concernant le respect des lois environnementales et des conditions de travail équitables. HPS mène également des enquêtes d'évaluation annuelles basées sur des critères stricts (Rapport Annuel 2023, p. 31).\n\n3. **Dialogue avec les parties prenantes** : HPS maintient un dialogue avec divers groupes de parties prenantes, y compris les actionnaires et les investisseurs, pour aborder des domaines d'intérêt communs (Rapport ESG 2023, p. 13).\n\nCes engagements soulignent l'importance de la responsabilité sociale et de la gouvernance d'entreprise dans les opérations de HPS."
+  },
+  {
+    "case": "report_comparison",
+    "question": "Pour les données du rapport 2025 relatives à 2024, détecte les écarts avec le rapport 2024.",
+    "status": 200,
+    "success": false,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": false,
+      "no_source_placeholder": true
+    },
+    "intent": "financial_comparison",
+    "workflow": "financial_workflow",
+    "tools": [
+      "report_vintage_comparison_tool"
+    ],
+    "wall_seconds": 0.079,
+    "reported_seconds": 0.1,
+    "answer_characters": 1017,
+    "source_count": 5,
+    "answer": "J'ai comparé les valeurs de l'exercice **2024** reprises dans le rapport 2025 avec celles du rapport 2024.\n\n| Indicateur | Rapport 2025, colonne 2024 | Rapport 2024 | Écart |\n|---|---:|---:|---:|\n| Chiffre d'affaires | 1 204,3 M MAD | 1 204,3 M MAD | 0 |\n| Résultat net | 75,3 M MAD | 75,3 M MAD | 0 |\n| Résultat d'exploitation | 153,6 M MAD | 153,6 M MAD | 0 |\n| Total actif | 2 217,1 M MAD | 2 217,1 M MAD | 0 |\n| Dettes financières à long terme | 544,8 M MAD | 544,8 M MAD | 0 |\n| Capitaux propres | 774,7 M MAD | 774,7 M MAD | 0 |\n| Disponibilités | 244,6 M MAD | 244,6 M MAD | 0 |\n| Actif circulant | 1 582,9 M MAD | 1 582,9 M MAD | 0 |\n| Passif circulant | 873,2 M MAD | 873,2 M MAD | 0 |\n| Réserves consolidées | 541,9 M MAD | 541,9 M MAD | 0 |\n\n**Conclusion :** 10 indicateur(s) sur 10 correspondent exactement. Aucun écart n'a été détecté sur les KPI comparables indexés.\n\nLa comparaison porte sur les KPI structurés communs aux deux rapports; elle ne prétend pas comparer chaque ligne de toutes les annexes."
+  },
+  {
+    "case": "acquisition_revenue",
+    "question": "Analyse comment les acquisitions ont influencé le chiffre d'affaires entre 2021 et 2025 et expose les risques d'intégration.",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "multi_hop_analysis",
+    "workflow": "stategraph_multi_hop",
+    "tools": [
+      "financial_series_tool",
+      "multi_hop_planner",
+      "retriever_tool"
+    ],
+    "wall_seconds": 23.773,
+    "reported_seconds": 23.8,
+    "answer_characters": 1975,
+    "source_count": 11,
+    "answer": "Entre 2021 et 2025, le chiffre d'affaires du groupe a connu une évolution significative, passant de 796 695 604 MAD en 2021 à 1 476 348 064 MAD en 2025, soit une augmentation absolue de 679,7 millions MAD, représentant une variation de +85,31 % sur cette période. Le taux de croissance annuel composé (CAGR) sur ces quatre années est de +16,67 % [calculé].\n\nLes acquisitions réalisées par le groupe ont eu un impact direct sur cette croissance. En particulier, l'acquisition de filiales telles que IPRC et ICPS a été mentionnée comme ayant contribué à l'augmentation des dotations aux amortissements, ce qui a eu un effet sur le résultat net, notamment une baisse de 26 % au premier semestre 2021, due à des charges d'intérêt accrues et à l'amortissement des écarts d'acquisition [Rapport Semestriel 2021, p. 16]. De plus, l'écart d'acquisition lié à ces acquisitions est amorti sur une période de 10 ans, ce qui pourrait influencer les résultats financiers futurs [Rapport Semestriel 2025, p. 24].\n\nCependant, l'intégration de ces nouvelles entités présente des risques. Les dotations aux amortissements des immobilisations ont augmenté de 32,5 % entre 2021 et 2020, en grande partie à cause de l'intégration des chiffres des nouvelles filiales [Rapport Semestriel 2021, p. 35]. Cela indique que l'intégration des acquisitions peut entraîner des charges financières supplémentaires qui pourraient affecter la rentabilité à court terme. De plus, des provisions pour dépréciation peuvent être nécessaires, ce qui pourrait également peser sur les résultats financiers [Rapport Semestriel 2021, p. 31].\n\nEn résumé, bien que les acquisitions aient contribué à une croissance substantielle du chiffre d'affaires entre 2021 et 2025, elles comportent également des risques d'intégration qui pourraient affecter la performance financière à court terme. Les effets de ces acquisitions doivent être surveillés de près pour évaluer leur impact à long terme sur la rentabilité du groupe."
+  },
+  {
+    "case": "international_revenue",
+    "question": "Explique comment l'expansion internationale a soutenu le chiffre d'affaires entre 2021 et 2025 et distingue les faits des déductions.",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "multi_hop_analysis",
+    "workflow": "stategraph_multi_hop",
+    "tools": [
+      "financial_series_tool",
+      "multi_hop_planner",
+      "retriever_tool"
+    ],
+    "wall_seconds": 52.632,
+    "reported_seconds": 52.6,
+    "answer_characters": 2854,
+    "source_count": 19,
+    "answer": "L'analyse de l'expansion internationale de l'entreprise entre 2021 et 2025 montre un soutien significatif au chiffre d'affaires, avec des faits et des déductions distincts.\n\n### Faits Déclarés\n\n1. **Chiffre d'affaires 2021** : En 2021, le chiffre d'affaires consolidé s'élevait à 796 695 604 MAD (Rapport Annuel 2021, p. 30).\n2. **Chiffre d'affaires 2022** : En 2022, le chiffre d'affaires a augmenté pour atteindre 1 007 000 000 MAD (Rapport Annuel 2022, p. 35).\n3. **Chiffre d'affaires 2023** : En 2023, le chiffre d'affaires a encore progressé, atteignant 1 191 461 462 MAD (Rapport Annuel 2023, p. 39).\n4. **Chiffre d'affaires 2024** : En 2024, le chiffre d'affaires a été de 1 204 347 601 MAD, avec une augmentation de 1,2 % par rapport à 2023 (Rapport Annuel 2024, p. 70).\n5. **Chiffre d'affaires 2025** : En 2025, le chiffre d'affaires a atteint 1 476 348 064 MAD, représentant une augmentation de 22,6 % par rapport à 2024 (Rapport Annuel 2025, p. 58).\n\n### Évolutions Observées\n\n- Entre 2021 et 2025, le chiffre d'affaires a connu une augmentation totale de 679,7 millions MAD, soit une variation de +85,31 % (calculé).\n- Le taux de croissance annuel composé (CAGR) sur cette période est de +16,67 % (calculé).\n\n### Déductions Prudentes\n\n1. **Impact de l'expansion géographique** : L'expansion des activités en Amérique et en Asie, comme mentionné dans le Rapport ESG 2022, a été un facteur clé pour atteindre une croissance annuelle moyenne entre 20 % et 25 % (Rapport ESG 2022, p. 14). Cela suggère que l'augmentation des revenus pourrait être en partie attribuée à cette stratégie d'expansion.\n   \n2. **Dynamique des produits SaaS** : En 2024, l'entreprise a noté que la forte dynamique du SaaS a contribué à la croissance du chiffre d'affaires, soutenue par l'intégration réussie de CR2 (Rapport Annuel 2024, p. 4). Cela indique que l'innovation et l'expansion des services numériques ont également joué un rôle dans l'augmentation des revenus.\n\n3. **Consolidation des activités** : La prise de contrôle de l'ICPS et son développement dans des zones géographiques à fort potentiel, comme l'Afrique australe, ont permis une forte progression des revenus de cette entité, augmentant de 34,2 % en 2025 (Rapport Annuel 2025, p. 52). Cela démontre que l'expansion internationale a non seulement élargi le marché, mais a également amélioré la rentabilité.\n\n### Conclusion\n\nL'expansion internationale entre 2021 et 2025 a clairement soutenu le chiffre d'affaires de l'entreprise, avec des augmentations significatives chaque année. Les stratégies d'expansion géographique, l'innovation dans les services numériques, et la consolidation des activités ont été des éléments déterminants dans cette croissance. Les données disponibles permettent de conclure que ces initiatives ont eu un impact positif sur les performances financières de l'entreprise."
+  },
+  {
+    "case": "innovation_margin",
+    "question": "Analyse les liens documentés entre PowerCARD, la R&D et la marge opérationnelle entre 2021 et 2025.",
+    "status": 200,
+    "success": false,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": false,
+      "no_source_placeholder": true
+    },
+    "intent": "multi_hop_analysis",
+    "workflow": "stategraph_multi_hop",
+    "tools": [
+      "financial_series_tool"
+    ],
+    "wall_seconds": 8.088,
+    "reported_seconds": 8.1,
+    "answer_characters": 523,
+    "source_count": 4,
+    "answer": "**Analyse financière vérifiée :**\n\n**Marge d'exploitation (%)**\n\n| Année | Valeur | Source |\n|---:|---:|---|\n| 2022 | 16,23 % | Rapport Annuel 2022, p. 34 |\n| 2023 | 16,48 % | Rapport Annuel 2023, p. 39 |\n| 2024 | 12,75 % | Rapport Annuel 2024, p. 70 |\n| 2025 | 14,88 % | Rapport Annuel 2025, p. 58 |\n| - | Donnée manquante : 2021 | - |\n\n**Attention :** la période demandée est incomplète. Les années manquantes sont affichées ci-dessus ; aucune variation ou aucun CAGR global n'est calculé à partir d'une série incomplète."
+  },
+  {
+    "case": "cyber_continuity",
+    "question": "Quels liens les rapports établissent-ils entre cybersécurité, continuité de service et confiance client entre 2022 et 2025 ?",
+    "status": 200,
+    "success": false,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": false,
+      "workflow_ok": false,
+      "tools_ok": false,
+      "no_source_placeholder": true
+    },
+    "intent": "document_analysis",
+    "workflow": "document_agent",
+    "tools": [
+      "document_context_tool"
+    ],
+    "wall_seconds": 9.304,
+    "reported_seconds": 9.3,
+    "answer_characters": 1683,
+    "source_count": 5,
+    "answer": "Entre 2022 et 2025, les rapports de HPS établissent des liens significatifs entre la cybersécurité, la continuité de service et la confiance client.\n\n1. **Cybersécurité et conformité** : HPS souligne l'importance de la cybersécurité et de la protection des données dans ses solutions, affirmant qu'il est crucial d'assurer une convergence technologique tout en renforçant les standards de conformité (Rapport Annuel 2022, p. 8).\n\n2. **Confiance et résilience** : En 2025, HPS a renforcé son socle de confiance, qui inclut la gouvernance des données, la cybersécurité et la continuité d'activité, pour opérer des plateformes critiques à grande échelle. Cela est essentiel pour répondre aux exigences des clients sur des marchés exigeants (Rapport Annuel 2025, p. 15).\n\n3. **Exigences accrues sur les marchés avancés** : L'expansion vers des marchés comme l'Australie et le Canada a entraîné des exigences plus strictes en matière de sécurité et de continuité d'activité. HPS a renforcé son socle de confiance pour garantir un niveau élevé de fiabilité et de résilience, ce qui est devenu un critère déterminant pour l'éligibilité aux appels d'offres (Rapport Annuel 2025, p. 16).\n\n4. **Gestion des risques** : HPS intègre la gestion des risques, y compris la cybersécurité et la continuité d'activité, comme des éléments essentiels de sa stratégie d'entreprise, visant à protéger ses opérations et ses parties prenantes (Rapport Annuel 2024, p. 43).\n\nCes éléments montrent que HPS considère la cybersécurité et la continuité de service non seulement comme des obligations réglementaires, mais aussi comme des piliers fondamentaux pour établir et maintenir la confiance de ses clients."
+  },
+  {
+    "case": "market_revenue",
+    "question": "Mets en relation l'évolution du chiffre d'affaires entre 2021 et 2025 avec la valorisation boursière actuelle, sans présenter la corrélation comme une causalité.",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "multi_hop_analysis",
+    "workflow": "stategraph_multi_hop",
+    "tools": [
+      "financial_series_tool",
+      "market_data_tool",
+      "multi_hop_planner"
+    ],
+    "wall_seconds": 8.65,
+    "reported_seconds": 8.6,
+    "answer_characters": 1624,
+    "source_count": 5,
+    "answer": "Entre 2021 et 2025, le chiffre d'affaires consolidé de l'entreprise a connu une évolution significative. En 2021, le chiffre d'affaires s'élevait à 796 695 604 MAD (Rapport Annuel 2021, page 30). En 2022, il a augmenté à 1 007 000 000 MAD, représentant une hausse de 26.4 % par rapport à 2021 (Rapport Annuel 2022, page 35). En 2023, le chiffre d'affaires a encore progressé pour atteindre 1 191 461 462 MAD, soit une augmentation de 18.3 % par rapport à 2022 (Rapport Annuel 2023, page 39). Pour 2024, le chiffre d'affaires a légèrement augmenté à 1 204 347 601 MAD, avec une croissance de 1.2 % par rapport à 2023 (Rapport Annuel 2024, page 70). Enfin, en 2025, le chiffre d'affaires a connu une forte hausse, atteignant 1 476 348 064 MAD, ce qui représente une augmentation de 22.6 % par rapport à 2024 (Rapport Annuel 2025, page 58).\n\nEn termes de variation totale, le chiffre d'affaires a augmenté de 679.7 millions MAD entre 2021 et 2025, soit une croissance de 85.31 % sur cette période, avec un taux de croissance annuel composé (CAGR) de 16.67 % calculé sur quatre ans.\n\nActuellement, la valorisation boursière de l'entreprise est de 4 700 000 000 MAD, avec un prix de l'action à 635.03 MAD (source : stockanalysis.com, scraped_at : 2026-08-11). Cette valorisation peut être mise en relation avec l'évolution du chiffre d'affaires, bien que cette relation ne soit pas nécessairement causale. La forte croissance du chiffre d'affaires pourrait être perçue comme un indicateur positif pour les investisseurs, mais il est important de noter que d'autres facteurs peuvent également influencer la valorisation boursière."
+  },
+  {
+    "case": "external_growth_debt",
+    "question": "Comment la croissance externe influence-t-elle la dette nette et la rentabilité de HPS entre 2021 et 2025 ?",
+    "status": 200,
+    "success": false,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": false,
+      "workflow_ok": false,
+      "tools_ok": false,
+      "no_source_placeholder": true
+    },
+    "intent": "clarification_required",
+    "workflow": "clarification",
+    "tools": [],
+    "wall_seconds": 0.015,
+    "reported_seconds": 0.0,
+    "answer_characters": 147,
+    "source_count": 0,
+    "answer": "J'ai besoin d'une précision avant de lancer l'analyse :\n\n- Par **rentabilité**, souhaitez-vous dire ROE, ROA, marge nette ou marge opérationnelle ?"
+  },
+  {
+    "case": "saas_ebitda",
+    "question": "Analyse comment le SaaS et les revenus récurrents influencent la marge EBITDA entre 2021 et 2025.",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "multi_hop_analysis",
+    "workflow": "stategraph_multi_hop",
+    "tools": [
+      "financial_series_tool",
+      "multi_hop_planner",
+      "retriever_tool"
+    ],
+    "wall_seconds": 62.586,
+    "reported_seconds": 62.6,
+    "answer_characters": 2527,
+    "source_count": 18,
+    "answer": "L'analyse de l'impact du modèle SaaS et des revenus récurrents sur la marge EBITDA entre 2021 et 2025 révèle plusieurs éléments clés.\n\n### Évolution des Revenus et de l'EBITDA\n\n1. **Revenus** :\n   - En 2021, les revenus consolidés s'élevaient à 796 695 604 MAD (Rapport Annuel 2021, p. 30).\n   - En 2022, ils ont augmenté à 1 007 000 000 MAD, soit une hausse de 26.4% (Rapport Annuel 2022, p. 35).\n   - En 2023, les revenus ont atteint 1 191 461 462 MAD, représentant une augmentation de 18.3% par rapport à 2022 (Rapport Annuel 2023, p. 39).\n   - En 2024, les revenus ont légèrement progressé à 1 204 347 601 MAD, soit une hausse de 1.2% (Rapport Annuel 2024, p. 70).\n   - En 2025, les revenus ont connu une forte augmentation, atteignant 1 476 348 064 MAD, soit une hausse de 22.6% par rapport à 2024 (Rapport Annuel 2025, p. 58).\n\n2. **EBITDA** :\n   - En 2022, l'EBITDA consolidé était de 207 649 947 MAD (Rapport Annuel 2022, p. 34).\n   - En 2023, il a augmenté à 234 692 910 MAD (Rapport Annuel 2023, p. 39).\n   - En 2024, l'EBITDA a diminué à 206 787 833 MAD (Rapport Annuel 2024, p. 70).\n   - En 2025, il a fortement rebondi à 285 771 394 MAD (Rapport Annuel 2025, p. 58).\n\n### Marges EBITDA\n\n- La marge EBITDA a fluctué au cours de cette période :\n  - En 2022, elle était de 20.62% (Rapport Annuel 2022, p. 34).\n  - En 2023, elle a légèrement diminué à 19.7% (Rapport Annuel 2023, p. 39).\n  - En 2024, elle a encore baissé à 17.17% (Rapport Annuel 2024, p. 70).\n  - En 2025, la marge a rebondi à 19.36% (Rapport Annuel 2025, p. 58).\n\n### Impact du Modèle SaaS\n\nLe passage au modèle SaaS a eu un impact significatif sur la structure des revenus et la marge EBITDA. En 2024, les revenus récurrents ont atteint 904 millions MAD, représentant 74% des revenus consolidés, en hausse par rapport à 71% en 2023 (Rapport Annuel 2024, p. 25). Ce modèle a permis d'améliorer la prévisibilité et la stabilité des revenus, bien qu'il ait également entraîné une baisse temporaire de la marge EBITDA en raison de la transition.\n\n### Conclusion\n\nEntre 2021 et 2025, le modèle SaaS a contribué à une augmentation des revenus et a permis de stabiliser les flux de trésorerie grâce à des revenus récurrents. Cependant, la transition a également entraîné des fluctuations dans la marge EBITDA, avec une baisse observée en 2024 avant un rebond en 2025. Les prévisions indiquent que l'effet de levier opérationnel et la discipline des coûts devraient continuer à soutenir la marge EBITDA au-delà de 2025 (Présentation Résultats 2025, p. 24)."
+  },
+  {
+    "case": "powercard_growth",
+    "question": "Comment PowerCARD contribue-t-il à la croissance et quels risques sont cités ?",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "document_analysis",
+    "workflow": "document_agent",
+    "tools": [
+      "document_context_tool"
+    ],
+    "wall_seconds": 13.42,
+    "reported_seconds": 13.4,
+    "answer_characters": 2036,
+    "source_count": 10,
+    "answer": "**Contribution de PowerCARD à la croissance :**\n\n1. **Croissance des revenus** : Les revenus liés aux projets PowerCARD ont progressé de 14,4% en proforma et de 7,1% sur la base des indicateurs publiés en 2022, bien que cette croissance soit freinée par l'envergure des projets et leurs cycles d'implémentation (Rapport Annuel 2022, p. 16).\n\n2. **Objectifs de croissance** : HPS vise une croissance organique de 12% à 15% entre 2023 et 2027, soutenue par le déploiement de la version 4.0 de PowerCARD (Rapport Annuel 2022, p. 8).\n\n3. **Stratégie de développement** : HPS a élaboré une feuille de route stratégique pour renforcer sa dynamique de croissance organique, en mettant l'accent sur le positionnement de PowerCARD et l'expansion sur des marchés clés (Rapport Annuel 2021, p. 10).\n\n4. **Innovation technologique** : La version 4 de PowerCARD, lancée en 2022, est présentée comme un tournant majeur, offrant des améliorations en rapidité, adaptabilité et sécurité, et marquant le début d'un super cycle de croissance pour HPS (Rapport Annuel 2023, p. 11).\n\n**Risques associés à PowerCARD :**\n\n1. **Évolution réglementaire** : HPS doit faire face à des changements réglementaires et technologiques fréquents, ce qui représente un risque pour la conformité et l'adaptation de ses solutions (Rapport Annuel 2021, p. 7).\n\n2. **Sécurité des transactions** : Bien que PowerCARD soit conçue pour maîtriser les risques de traitement des transactions, la nécessité d'une gouvernance renforcée pour superviser les risques liés aux opérations des clients est soulignée, notamment avec l'extension des certifications de sécurité (Rapport Annuel 2023, p. 17).\n\n3. **Concurrence accrue** : L'émergence de nouveaux acteurs et de nouvelles méthodes de paiement dans le secteur du paiement électronique pose un défi à HPS pour maintenir sa position sur le marché (Rapport Annuel 2022, p. 6).\n\nCes éléments montrent comment PowerCARD contribue à la croissance de HPS tout en soulignant les risques associés à son développement et à son déploiement."
+  },
+  {
+    "case": "roe_chart",
+    "question": "Fais des barres violettes du ROE pour les trois dernières années.",
+    "status": 200,
+    "success": false,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": false,
+      "no_source_placeholder": true
+    },
+    "intent": "chart_generation",
+    "workflow": "chart_workflow",
+    "tools": [
+      "financial_series_tool"
+    ],
+    "wall_seconds": 63.995,
+    "reported_seconds": 64.0,
+    "answer_characters": 164,
+    "source_count": 0,
+    "answer": "**Données disponibles pour Donnée financière (MAD) :**\n\n| Année | Donnée financière (MAD) | Source |\n|---:|---:|---|\n\nDonnée non disponible pour : 2023, 2024, 2025."
+  },
+  {
+    "case": "complete_analysis",
+    "question": "Analyse le chiffre d'affaires, le résultat net et la marge nette entre 2021 et 2025, puis conclus.",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "financial_comparison",
+    "workflow": "financial_workflow",
+    "tools": [
+      "financial_series_tool"
+    ],
+    "wall_seconds": 0.043,
+    "reported_seconds": 0.0,
+    "answer_characters": 1276,
+    "source_count": 15,
+    "answer": "**Analyse financière vérifiée :**\n\n**Chiffre d'affaires (MAD)**\n\n| Année | Valeur | Source |\n|---:|---:|---|\n| 2021 | 796,7 M MAD | Rapport Annuel 2021, p. 30 |\n| 2022 | 1 007,0 M MAD | Rapport Annuel 2022, p. 35 |\n| 2023 | 1 191,5 M MAD | Rapport Annuel 2023, p. 39 |\n| 2024 | 1 204,3 M MAD | Rapport Annuel 2024, p. 70 |\n| 2025 | 1 476,3 M MAD | Rapport Annuel 2025, p. 58 |\n\nVariation totale : **+85,31 %** ; CAGR : **+16,67 %**\n\n**Résultat net (MAD)**\n\n| Année | Valeur | Source |\n|---:|---:|---|\n| 2021 | 98,9 M MAD | Rapport Annuel 2021, p. 30 |\n| 2022 | 117,1 M MAD | Rapport Annuel 2022, p. 35 |\n| 2023 | 99,9 M MAD | Rapport Annuel 2023, p. 39 |\n| 2024 | 75,3 M MAD | Rapport Annuel 2024, p. 97 |\n| 2025 | 105,8 M MAD | Rapport Annuel 2025, p. 58 |\n\nVariation totale : **+7,00 %** ; CAGR : **+1,71 %**\n\n**Marge nette (%)**\n\n| Année | Valeur | Source |\n|---:|---:|---|\n| 2021 | 12,41 % | Rapport Annuel 2021, p. 30 |\n| 2022 | 11,63 % | Rapport Annuel 2022, p. 34 |\n| 2023 | 8,39 % | Rapport Annuel 2023, p. 39 |\n| 2024 | 6,25 % | Rapport Annuel 2024, p. 70 |\n| 2025 | 7,16 % | Rapport Annuel 2025, p. 58 |\n\nVariation totale : **-42,30 %** ; CAGR : **-12,85 %**\n\nLes valeurs sont récupérées depuis les lignes financières validées et conservées avec leurs pages sources."
+  }
+]

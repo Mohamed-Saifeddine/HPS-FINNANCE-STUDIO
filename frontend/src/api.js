@@ -1,14 +1,47 @@
 // Thin wrapper around the Django /api/ask endpoint (proxied by Vite in dev).
 // conversationId is null for a brand-new chat; the server creates one and
 // returns its id, which the caller then resends on every later turn.
-export async function askAgent(question, agent, history = [], conversationId = null) {
+export async function askAgent(question, agent, history = [], conversationId = null, signal = undefined) {
   const res = await fetch('/api/ask', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ question, agent, history, conversation_id: conversationId }),
+    signal,
+  })
+  const responseText = await res.text()
+  let data
+  try {
+    data = responseText ? JSON.parse(responseText) : {}
+  } catch {
+    data = { error: `Erreur API HTTP ${res.status}. Le serveur a renvoyé une réponse non JSON.` }
+  }
+  if (!res.ok && !data.error) data.error = `Erreur API HTTP ${res.status}`
+  return data
+}
+
+export async function exportReport(conversationId, interactionId = null) {
+  const res = await fetch('/api/reports/export-pdf', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ conversation_id: conversationId, interaction_id: interactionId }),
   })
   const data = await res.json().catch(() => ({ error: 'réponse illisible' }))
-  if (!res.ok && !data.error) data.error = `HTTP ${res.status}`
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`)
+  return data
+}
+
+export async function generateReportDraft(conversationId, interactionId, configuration) {
+  const res = await fetch('/api/reports/generate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      conversation_id: conversationId,
+      interaction_id: interactionId,
+      configuration,
+    }),
+  })
+  const data = await res.json().catch(() => ({ error: 'réponse illisible' }))
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`)
   return data
 }
 
@@ -29,15 +62,21 @@ export async function fetchConversationDetail(id) {
 // Fetches a rendered PDF page as a blob URL, plus the document's total page
 // count (from the X-Total-Pages header) so the evidence panel's prev/next
 // controls know their bounds without a second round-trip.
-export async function fetchPreview(documentId, page) {
-  const res = await fetch(`/api/document-preview?document_id=${documentId}&page=${page}`)
+export async function fetchPreview(documentId, page, quote = '') {
+  const params = new URLSearchParams({ document_id: documentId, page: String(page) })
+  if (quote) params.set('quote', quote.slice(0, 1200))
+  const res = await fetch(`/api/document-preview?${params.toString()}`)
   if (!res.ok) {
     const data = await res.json().catch(() => ({}))
     throw new Error(data.error || `HTTP ${res.status}`)
   }
   const totalPages = Number(res.headers.get('X-Total-Pages')) || null
   const blob = await res.blob()
-  return { url: URL.createObjectURL(blob), totalPages }
+  return {
+    url: URL.createObjectURL(blob),
+    totalPages,
+    passageHighlighted: res.headers.get('X-Passage-Highlighted') === '1',
+  }
 }
 
 // Opens the original PDF in a new tab, native browser viewer, at `page` if given.

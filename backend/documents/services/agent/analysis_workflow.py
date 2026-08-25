@@ -18,14 +18,14 @@ from documents.services.agent.quantitative_workflow import (
 from documents.services.agent.tools import (
     chart_tool,
     financial_series_tool,
-    kpi_lookup,
     market_data_tool,
     _canonical_metric,
 )
 
 
 MARKET_KEYWORDS = re.compile(
-    r"cours|action|capitalisation|market\s*cap|p/?e|per|eps|dividende|beta|"
+    r"\bcours\b|\bactions?\b|capitalisation|market\s*cap|\bp\s*/?\s*e\b|"
+    r"\bper\b|\beps\b|dividende|\bbeta\b|"
     r"52\s*semaines|boursier|boursière",
     re.IGNORECASE,
 )
@@ -41,7 +41,9 @@ MARKET_METRICS = (
 
 QUALITATIVE_KEYWORDS = re.compile(
     r"stratégi\w*|risqu\w*|\brse\b|\besg\b|gouvernance|environnement|"
-    r"durabilit\w*|cybersécurité|commentaire de gestion|politique|facteurs?",
+    r"durabilit\w*|cybersécurité|commentaire de gestion|politique|facteurs?|"
+    r"power\s*card|innovation|recherche\s*(?:et|&)\s*d[ée]veloppement|\br\s*&\s*d\b|"
+    r"\bsaas\b|revenu\w*\s+r[ée]current",
     re.IGNORECASE,
 )
 SERIES_KEYWORDS = re.compile(
@@ -50,10 +52,18 @@ SERIES_KEYWORDS = re.compile(
     r"\d+\s+derni\w*|\d+\s+last|\d+\s+latest",
     re.IGNORECASE,
 )
+TEXT_ONLY_ANALYSIS = re.compile(
+    r"synth[èe]se\s+textuelle|sans\s+(?:répéter\s+le\s+)?tableau|"
+    r"qu['’]?en\s+penses?|tu\s+penses\s+quoi|quel\s+est\s+ton\s+avis",
+    re.IGNORECASE,
+)
 
 METRIC_PATTERNS = (
-    ("revenue", re.compile(r"chiffre[s]?\s+d['’]?affaires|\bca\b|revenu[s]?|revenue|turnover|sales", re.I)),
+    ("revenue", re.compile(r"chiffres?\s+d\s*['’]?\s*affair\w*|\bca\b|revenu[s]?|revenue|turnover|sales", re.I)),
     ("net_income", re.compile(r"résultat\s+net|resultat\s+net|bénéfice\s+net|net\s+income|net\s+profit", re.I)),
+    ("net_margin", re.compile(r"marge\s+(?:nette|bénéficiaire\s+nette)|net\s+margin", re.I)),
+    ("ebitda_margin", re.compile(r"marge\s+(?:d['’]?ebitda|ebitda)|ebitda\s+margin", re.I)),
+    ("operating_margin", re.compile(r"marge\s+(?:d['’]?exploitation|opérationnelle)|operating\s+margin", re.I)),
     ("ebitda", re.compile(r"\bebitda\b", re.I)),
     ("ebit", re.compile(r"résultat\s+(?:d['’]?exploitation|opérationnel)|operating\s+(?:income|profit)|\bebit\b", re.I)),
     ("assets", re.compile(r"total\s+(?:des\s+)?actifs?|\bassets?\b", re.I)),
@@ -81,6 +91,12 @@ METRIC_DESCRIPTIONS = {
     "net_debt": "dette financière nette consolidée",
     "roe": "ROE consolidé",
     "roa": "ROA consolidé",
+    # This wording is the one used in HPS narrative passages ("rentabilité
+    # opérationnelle"). It retrieves the annual source more reliably than the
+    # accounting-table-only synonym "marge d'exploitation consolidée".
+    "operating_margin": "marge opérationnelle",
+    "net_margin": "marge nette consolidée",
+    "ebitda_margin": "marge EBITDA consolidée",
 }
 
 METRIC_LABELS = {
@@ -97,6 +113,9 @@ METRIC_LABELS = {
     "net_debt": "Dette nette (MAD)",
     "roe": "ROE (%)",
     "roa": "ROA (%)",
+    "operating_margin": "Marge d'exploitation (%)",
+    "net_margin": "Marge nette (%)",
+    "ebitda_margin": "Marge EBITDA (%)",
 }
 
 
@@ -287,7 +306,7 @@ def run_analysis_workflow(question, history=None, allow_mixed=False):
 
 
 def _format_value(metric_key, value):
-    if metric_key in {"roe", "roa"}:
+    if metric_key in {"roe", "roa", "operating_margin", "net_margin", "ebitda_margin"}:
         return f"{float(value):.2f}".replace(".", ",") + " %"
     return f"{float(value) / 1_000_000:,.1f}".replace(",", " ").replace(".", ",") + " M MAD"
 
@@ -305,8 +324,100 @@ def _series_sources(series):
             "quote": entry.get("quote", ""),
             "section": entry.get("section"),
             "verified": bool(entry.get("verified")),
+            "evidence_status": entry.get("evidence_status") or (
+                "verified" if entry.get("verified") else "candidate"
+            ),
+            "used_in_answer": entry.get("used_in_answer", bool(entry.get("verified"))),
         })
     return sources
+
+
+def _format_signed(number, suffix=" %"):
+    return f"{number:+.2f}".replace(".", ",") + suffix
+
+
+def _series_interpretation(metric_key, series):
+    """Describe observed movements without attributing unsupported causes."""
+    if len(series) < 2:
+        return "La série ne contient pas assez de points pour dégager une tendance."
+
+    first, last = series[0], series[-1]
+    label = METRIC_LABELS.get(metric_key, metric_key).replace(" (MAD)", "").replace(" (%)", "")
+    transitions = []
+    for previous, current in zip(series, series[1:]):
+        delta = float(current["value"]) - float(previous["value"])
+        rate = (
+            delta / abs(float(previous["value"])) * 100
+            if float(previous["value"]) != 0
+            else None
+        )
+        transitions.append({
+            "year": current["year"],
+            "delta": delta,
+            "rate": rate,
+        })
+
+    total_delta = float(last["value"]) - float(first["value"])
+    total_rate = (
+        total_delta / abs(float(first["value"])) * 100
+        if float(first["value"]) != 0
+        else None
+    )
+    positive = sum(item["delta"] > 0 for item in transitions)
+    negative = sum(item["delta"] < 0 for item in transitions)
+
+    if positive == len(transitions):
+        trajectory = "La progression est continue : aucun recul annuel n'apparaît dans la série."
+    elif negative == len(transitions):
+        trajectory = "Le recul est continu : aucune reprise annuelle n'apparaît dans la série."
+    else:
+        trajectory = (
+            f"La trajectoire est irrégulière, avec {positive} hausse(s) et "
+            f"{negative} baisse(s) annuelles."
+        )
+
+    if metric_key in {"roe", "roa", "operating_margin", "net_margin", "ebitda_margin"}:
+        movement = _format_signed(total_delta, " point(s)")
+        transition_value = lambda item: _format_signed(item["delta"], " point(s)")
+    else:
+        movement = _format_signed(total_rate) if total_rate is not None else _format_value(metric_key, total_delta)
+        transition_value = lambda item: (
+            _format_signed(item["rate"])
+            if item["rate"] is not None
+            else _format_value(metric_key, item["delta"])
+        )
+
+    strongest = max(transitions, key=lambda item: item["delta"])
+    weakest = min(transitions, key=lambda item: item["delta"])
+    details = [
+        f"Entre {first['year']} et {last['year']}, le {label.lower()} passe de "
+        f"**{_format_value(metric_key, first['value'])}** à "
+        f"**{_format_value(metric_key, last['value'])}**, soit une évolution de "
+        f"**{movement}**.",
+        trajectory,
+    ]
+    if strongest["year"] == weakest["year"]:
+        details.append(
+            f"L'unique variation annuelle observée intervient en {strongest['year']} "
+            f"({transition_value(strongest)})."
+        )
+    else:
+        details.append(
+            f"La variation la plus positive intervient en {strongest['year']} "
+            f"({transition_value(strongest)}), tandis que la moins favorable intervient "
+            f"en {weakest['year']} ({transition_value(weakest)})."
+        )
+    if len(transitions) >= 2:
+        previous, latest = transitions[-2], transitions[-1]
+        if latest["delta"] > previous["delta"]:
+            details.append(f"Le mouvement s'accélère en {latest['year']} par rapport à l'année précédente.")
+        elif latest["delta"] < previous["delta"]:
+            details.append(f"Le mouvement ralentit en {latest['year']} par rapport à l'année précédente.")
+    details.append(
+        "Cette lecture décrit les données publiées ; elle ne permet pas, à elle seule, "
+        "d'attribuer ces variations à une cause précise."
+    )
+    return " ".join(details)
 
 
 def _run_series_analysis(question, plan):
@@ -317,16 +428,16 @@ def _run_series_analysis(question, plan):
         return None
 
     def fetch(metric_key):
-        # This planner is an answer path, not an ingestion path. It reads only
-        # KPI rows already validated and cited in the database; missing years
-        # are reported instead of launching a 120s live extraction per year.
-        return metric_key, kpi_lookup(metric_key, years)
+        # DB-first with a focused hybrid-retrieval fallback for each missing
+        # year. Independent metrics are still fetched concurrently below.
+        return metric_key, financial_series_tool(METRIC_DESCRIPTIONS[metric_key], years)
 
     # Retrieval is independent per metric. Parallel execution makes a two-metric
     # comparison one retrieval round instead of two sequential agent/tool loops.
     with ThreadPoolExecutor(max_workers=min(4, len(metrics))) as pool:
         fetched = dict(pool.map(fetch, metrics))
 
+    text_only = bool(TEXT_ONLY_ANALYSIS.search(question or ""))
     lines = ["**Analyse financière vérifiée :**", ""]
     sources = []
     complete = True
@@ -335,12 +446,14 @@ def _run_series_analysis(question, plan):
         found = {entry.get("year") for entry in series}
         missing = [year for year in years if year not in found]
         label = METRIC_LABELS.get(metric_key, metric_key)
-        lines.extend([f"**{label}**", "", f"| Année | Valeur | Source |", "|---:|---:|---|"])
-        for entry in series:
-            source = entry.get("source") or "Rapport HPS"
-            if entry.get("page"):
-                source += f", p. {entry['page']}"
-            lines.append(f"| {entry['year']} | {_format_value(metric_key, entry['value'])} | {source} |")
+        lines.extend([f"**{label}**", ""])
+        if not text_only:
+            lines.extend([f"| Année | Valeur | Source |", "|---:|---:|---|"])
+            for entry in series:
+                source = entry.get("source") or "Rapport HPS"
+                if entry.get("page"):
+                    source += f", page {entry['page']}"
+                lines.append(f"| {entry['year']} | {_format_value(metric_key, entry['value'])} | **{source}** |")
         if missing:
             complete = False
             lines.append(f"| - | Donnée manquante : {', '.join(map(str, missing))} | - |")
@@ -356,7 +469,9 @@ def _run_series_analysis(question, plan):
                 line = f"Variation totale : **{growth} %**"
                 if cagr is not None:
                     line += f" ; CAGR : **{cagr:+.2f} %**".replace(".", ",")
-                lines.extend(["", line])
+                if not text_only:
+                    lines.extend(["", line])
+            lines.extend(["", _series_interpretation(metric_key, series)])
         sources.extend(_series_sources(series))
         lines.append("")
 

@@ -145,7 +145,7 @@ class Command(BaseCommand):
             if metric == "liabilities" and any(
                 re.search(r"dette|debt|emprunt|financing", (r.source_text or "").lower())
                 for r in grp
-            )
+            ):
                 continue
 
             ref = _median(neigh)

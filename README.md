@@ -1,605 +1,1093 @@
-# AI Financial Analyst — HPS Finance Studio
+# HPS Finance Studio - AI Financial Analyst
 
-Assistant d'analyse financière basé sur un **RAG agentique** appliqué à une décennie
-de rapports financiers du groupe **HPS** (Hightech Payment Systems). Le système
-ingère, indexe et interroge ~10 ans de rapports annuels, semestriels et ESG, répond
-à des questions analytiques avec **sources vérifiables**, extrait des indicateurs
-financiers structurés, et sert de socle à une couche multi-agents.
+Assistant d'analyse financière fondé sur un RAG agentique appliqué aux rapports
+financiers de HPS (Hightech Payment Systems). Le projet collecte les publications,
+préserve les tableaux, indexe les passages, extrait des KPI vérifiables, répond avec
+des sources consultables et orchestre plusieurs chemins d'analyse selon la question.
 
-> **Contexte** : projet de stage. Sujet — *"Design, build and evaluate an intelligent
-> financial analyst agent that leverages Retrieval-Augmented Generation over ten years
-> of annual reports."*
+Le corpus chargé couvre des documents publiés entre 2007 et 2026. Les séries annuelles
+fiables couvrent au maximum 2007-2025, selon le KPI. Les données et calculs viennent de
+composants contrôlés ; le LLM planifie, choisit des outils et synthétise les preuves.
 
----
+> Projet de stage : concevoir, réaliser et évaluer un analyste financier intelligent
+> utilisant le RAG, des outils déterministes et une orchestration agentique.
 
-## Table des matières
+## Sommaire
 
-1. [Architecture générale](#1-architecture-générale)
-2. [Stack technique](#2-stack-technique)
-3. [Infrastructure (Docker)](#3-infrastructure-docker)
-4. [Modèle de données](#4-modèle-de-données)
-5. [Les couches, en détail](#5-les-couches-en-détail)
-6. [Installation & démarrage](#6-installation--démarrage)
-7. [Commandes disponibles](#7-commandes-disponibles)
-8. [Décisions techniques & bugs résolus](#8-décisions-techniques--bugs-résolus)
-9. [État actuel & limites connues](#9-état-actuel--limites-connues)
-10. [Roadmap](#10-roadmap)
+1. [Fonctionnalités](#1-fonctionnalités)
+2. [Architecture actuelle](#2-architecture-actuelle)
+3. [Arborescence](#3-arborescence)
+4. [Stack et modèles](#4-stack-et-modèles)
+5. [Données et stockage](#5-données-et-stockage)
+6. [Pipelines documentaires et KPI](#6-pipelines-documentaires-et-kpi)
+7. [Retrieval RAG](#7-retrieval-rag)
+8. [Agents, routage et multi-hop](#8-agents-routage-et-multi-hop)
+9. [Outils financiers et graphiques](#9-outils-financiers-et-graphiques)
+10. [Frontend et API](#10-frontend-et-api)
+11. [Ollama distant avec Tailscale](#11-ollama-distant-avec-tailscale)
+12. [Installation et démarrage](#12-installation-et-démarrage)
+13. [Commandes](#13-commandes)
+14. [Évaluation et couverture](#14-évaluation-et-couverture)
+15. [Tests manuels recommandés](#15-tests-manuels-recommandés)
+16. [Limites connues](#16-limites-connues)
+17. [Décisions et corrections importantes](#17-décisions-et-corrections-importantes)
+18. [Roadmap](#18-roadmap)
 
----
+## 1. Fonctionnalités
 
-## 1. Architecture générale
+- Scraping des rapports du site officiel HPS avec déduplication SHA-256.
+- Parsing Docling avec conservation des tableaux en Markdown structuré.
+- OCR de secours pour les PDF difficiles.
+- Indexation dense et sparse dans Qdrant.
+- Recherche hybride, filtres, query fusion, reranking et MMR.
+- Extraction structurée des KPI avec validation Pydantic.
+- Extraction visuelle ciblée de pages PDF avec Qwen2.5-VL.
+- Nettoyage réversible avec `reliable` et `quality_note`.
+- Calcul déterministe de ratios, variations, CAGR, fonds de roulement et dette nette.
+- Données boursières HPS horodatées depuis `stockanalysis.com`.
+- Réponses rapides sans LLM quand la base structurée suffit.
+- Agents financier et documentaire spécialisés.
+- Gateway LLM hybride : GPT-4o-mini pour le raisonnement avec fallback Qwen/Ollama.
+- Workflow multi-hop avec recherches indépendantes parallèles.
+- Evidence Builder déterministe : normalisation, déduplication métier, périmètres et conflits.
+- Evidence Verifier : couverture, provenance, conflits et retry ciblé borné.
+- Comparative Analysis Engine : écarts N/N-1, tendances, CAGR, comparaisons inter-rapports et recherche ciblée des facteurs.
+- Financial Commentary Engine : commentaire professionnel strictement limité aux preuves validées.
+- Executive Summary Engine : synthèse décisionnelle des résultats déjà validés.
+- Financial Report Generator : brouillon de rapport, révision conversationnelle et export PDF.
+- Graphiques : barres, barres horizontales, courbe, camembert et aire.
+- Conversations persistées, appels d'outils et sources auditables.
+- Interface React avec Accueil, Chat, Documents, thèmes et aperçu PDF.
 
-Le système est organisé en **couches**, de la donnée brute vers l'intelligence :
+## 2. Architecture actuelle
 
+```text
+Site officiel HPS                         stockanalysis.com
+       |                                        |
+       v                                        v
+ scrape_reports.py                     scrape_market_data.py
+       |                                        |
+       v                                        v
+PDF + catalogue PostgreSQL                 MarketData horodaté
+       |
+       v
+ingest_v2.py + Docling
+       |
+       +-----------------------+
+       |                       |
+       v                       v
+Qdrant report_chunks_v2       FinancialMetric PostgreSQL
+dense bge-m3                  extraction texte / vision
+sparse BM25                   nettoyage / ratios calculés
+       |                       |
+       +-----------+-----------+
+                   v
+         API Django /api/ask
+                   |
+      +------------+------------------------------+
+      |            |             |                |
+      v            v             v                v
+ fast KPI      fast market   fast chart       SmartRouter
+ 0 LLM          0 LLM         0 LLM              |
+                                      +------------+-------------+
+                                      |            |             |
+                                      v            v             v
+                                Financial      Document      Multi-hop
+                                  Agent          Agent       planifié
+                                      |            |             v
+                                      |            |      Evidence Builder
+                                      |            |       faits + conflits
+                                      |            |             v
+                                      |            |      Evidence Verifier
+                                      |            |             v
+                                      |            | Comparative Analysis
+                                      |            |             v
+                                      |            |  Financial Commentary
+                                      |            |             v
+                                      |            |  Executive Summary / Report
+                                      +------------+-------------+
+                                                   v
+                                  GPT-4o-mini / fallback Qwen
+                                       réponse + sources + audit
+                                                   |
+                                                   v
+                                      React + aperçu PDF cliquable
 ```
-Site HPS ──scraping──▶ PDF (disque) + catalogue (PostgreSQL)
-                              │
-                     ingestion v2 (Docling)
-                   ┌──────────┴───────────┐
-        chunks table-aware          extraction KPI
-        + métadonnées               (Pydantic + LCEL)
-        (Qdrant report_chunks_v2)   (PostgreSQL FinancialMetric)
-                   └──────────┬───────────┘
-                    recherche hybride (dense+sparse+RRF)
-                              │
-                       agent (qwen3.5:9b)
-                              │
-                   traçabilité (AgentInteraction / ToolCall)
+
+Principes :
+
+- PostgreSQL contient les données structurées et l'audit.
+- Qdrant contient les passages et leurs vecteurs.
+- Les calculs financiers restent déterministes.
+- Le LLM n'est jamais la source d'un chiffre financier.
+- Une valeur absente reste absente, sans approximation.
+- Une preuve conserve document, année, page, citation et statut vérifié.
+
+### État et mémoire
+
+Il n'existe pas encore de `StateGraph` global partagé avec checkpointer. Les agents
+ReAct créés avec `create_react_agent` ont un état interne pendant une invocation,
+mais chaque requête HTTP est une nouvelle invocation. La continuité est assurée par
+`Conversation` et `AgentInteraction` dans PostgreSQL ; le frontend renvoie
+l'historique `user/assistant` à `/api/ask`.
+
+Le workflow multi-hop utilise un `StateGraph` partagé pendant l'invocation : plan,
+résultats parallèles, `evidence_pack`, vérification, analyse comparative, commentaire financier,
+synthèse exécutive conditionnelle, série graphique et temps. `evidence_builder` normalise et déduplique les preuves, puis
+`verify_evidence` contrôle couverture, provenance, années manquantes et conflits. Il
+peut demander un unique retry ciblé avant de continuer. Le nœud
+`financial_commentary` transforme ensuite uniquement ces preuves validées en analyse
+professionnelle. Pour une demande destinée à la direction, `executive_summary`
+condense enfin les sorties déjà validées sans nouveau retrieval ni nouveau calcul.
+Ce graphe n'a pas encore de checkpointer global : la mémoire entre
+requêtes HTTP reste assurée par PostgreSQL.
+
+Le nœud `comparative_analysis` calcule sans LLM les comparaisons N/N-1, variations
+absolues et relatives, CAGR, tendances, points hauts/bas et retournements. Lorsqu'une
+question analytique comporte une variation significative sans facteur documenté, il
+peut demander au maximum deux recherches hybrides ciblées, exécutées en parallèle,
+puis enrichir le même état avant le commentaire. La boucle n'est exécutée qu'une fois.
+
+## 3. Arborescence
+
+```text
+HPS-FINNANCE-STUDIO/
+├── README.md
+├── docker-compose.yml
+├── data/
+│   ├── raw_pdfs/                       # PDF classés par année
+│   └── generated_charts/               # PNG de chart_tool
+├── scripts/
+│   └── scrape_market_data_cron.sh       # collecte boursière planifiée
+├── backend/
+│   ├── .env.example
+│   ├── manage.py
+│   ├── requirements.txt
+│   ├── config/
+│   │   ├── settings.py
+│   │   └── urls.py
+│   └── documents/
+│       ├── admin.py
+│       ├── models.py
+│       ├── views.py                     # API, preflights et audit
+│       ├── tests.py
+│       ├── migrations/
+│       ├── management/commands/
+│       │   ├── scrape_reports.py
+│       │   ├── scrape_market_data.py
+│       │   ├── setup_qdrant.py
+│       │   ├── ingest_documents.py      # v1 conservée
+│       │   ├── ingest_v2.py             # pipeline actif
+│       │   ├── extract_kpi.py
+│       │   ├── backfill_metric.py
+│       │   ├── backfill_kpis_vision.py
+│       │   ├── backfill_metric_vision.py
+│       │   ├── clean_kpis.py
+│       │   ├── compute_ratios.py
+│       │   ├── search.py
+│       │   ├── ask.py
+│       │   ├── ask_multi.py
+│       │   ├── build_benchmark.py
+│       │   ├── evaluate.py
+│       │   └── evaluate_answers.py
+│       └── services/
+│           ├── ollama_config.py
+│           ├── retrieval.py
+│           ├── market_data.py
+│           └── agent/
+│               ├── tools.py
+│               ├── kpi_extraction.py
+│               ├── analysis_workflow.py
+│               ├── quantitative_workflow.py
+│               ├── multi_hop_workflow.py
+│               ├── state_graph_workflow.py
+│               ├── evidence_builder.py
+│               ├── evidence_verifier.py
+│               ├── comparative_analysis.py
+│               ├── financial_commentary.py
+│               ├── executive_summary.py
+│               ├── query_intelligence.py
+│               ├── query_normalizer.py
+│               ├── prompt_registry.py
+│               ├── prompts/                 # bibliothèque Markdown versionnée
+│               ├── plan_validator.py
+│               ├── plan_repairer.py
+│               └── agents/
+│                   ├── specialists.py
+│                   └── supervisor.py
+└── frontend/
+    ├── package.json
+    ├── vite.config.js
+    └── src/
+        ├── App.jsx
+        ├── App.css
+        ├── api.js
+        ├── components/
+        │   ├── Sidebar.jsx
+        │   └── EvidencePanel.jsx
+        └── pages/
+            ├── HomePage.jsx
+            ├── HomePage.css
+            ├── ChatPage.jsx
+            ├── DocumentsPage.jsx
+            └── DocumentsPage.css
 ```
 
-**Principe directeur** : données propres → recherche fiable → agent juste. Chaque
-couche ne dépend que de la précédente et se teste isolément.
+Les caches Python, migrations générées, logs et volumes Docker ne font pas partie de
+l'architecture fonctionnelle.
 
-**Deux bases de données, deux rôles** :
-- **PostgreSQL** : données structurées (catalogue documents, KPI chiffrés, traçabilité)
-- **Qdrant** : base vectorielle (chunks + embeddings, recherche sémantique)
+## 4. Stack et modèles
 
----
+| Domaine | Technologie | Emplacement | Utilisation |
+|---|---|---|---|
+| Backend | Django 6, DRF | Mac | ORM, API, admin |
+| Frontend | React 18, Vite 5 | navigateur | Accueil, Chat, Documents |
+| Structuré | PostgreSQL 16 | Docker Mac | documents, KPI, marché, audit |
+| Vectoriel | Qdrant | Docker Mac | chunks dense et sparse |
+| Parsing | Docling, RapidOCR | Mac | structure, tableaux, OCR |
+| Dense | `bge-m3` | Ollama distant | embeddings 1024 dimensions |
+| Sparse | `Qdrant/bm25`, FastEmbed | Mac | recherche lexicale |
+| Reranker | `jina-reranker-v2-base-multilingual` | Mac | reclassement FR/EN |
+| LLM raisonnement | `gpt-4o-mini` | API OpenAI-compatible | agents ReAct, plan, synthèse |
+| Fallback texte | `qwen3.5:9b` | Ollama distant | secours du multi-hop, extraction locale |
+| LLM vision | `qwen2.5vl:7b` | Ollama distant | pages PDF rendues en image |
+| Orchestration | LangGraph/LangChain | Mac | ReAct, outils, routage |
+| Graphiques | matplotlib | Mac | PNG déterministes |
+| Réseau privé | Tailscale | Mac + PC | accès Ollama sur 11434 |
 
-## 2. Stack technique
+### Appels LLM
 
-| Domaine | Technologie | Rôle |
-|---|---|---|
-| Backend | **Django 6 + Django REST Framework** | ORM, admin, futures API |
-| Base relationnelle | **PostgreSQL 16** (Docker) | Données structurées |
-| Base vectorielle | **Qdrant** (Docker) | Embeddings + recherche |
-| Scraping | **requests + BeautifulSoup4** | Récupération des PDF |
-| Parsing documentaire | **Docling** (+ RapidOCR) | Texte, tableaux, structure |
-| Embeddings dense | **bge-m3** (via Ollama, 1024 dim) | Recherche sémantique |
-| Embeddings sparse | **Qdrant/bm25** (via fastembed) | Recherche lexicale |
-| LLM raisonnement | **qwen3.5:9b** (via Ollama) | Agent, extraction |
-| LLM vision | **qwen2.5vl:7b** (via Ollama) | Lecture de diagrammes (prévu) |
-| Orchestration agents | **LangGraph** | Multi-agent (en cours) |
-| Chaînes LLM | **LCEL + Pydantic** | Extraction structurée validée |
-| Graphiques | **matplotlib** | Génération de charts |
-| Accélération | **Metal (MPS)** sur Mac M4 Pro | GPU pour Docling & Ollama |
+| Chemin | Appels typiques |
+|---|---:|
+| KPI simple trouvé en PostgreSQL | 0 |
+| Snapshot boursier simple | 0 |
+| Graphique direct sur série disponible | 0 |
+| Recherche hybride simple | 0 pour le retrieval |
+| Recherche avancée | 1 pour les reformulations |
+| Agent ReAct spécialisé | GPT : décision outil + réponse, parfois plus |
+| Multi-hop | GPT : 1 plan + 1 synthèse ; Qwen si le proxy échoue |
 
-**100 % local** : aucune donnée ne sort de la machine (souveraineté des données),
-aucune API cloud payante. Tous les modèles tournent via Ollama en local.
+Les branches multi-hop sont lancées en parallèle, mais la concurrence effective dépend
+du serveur d'embeddings/reranking, du réseau Tailscale et du fournisseur de génération.
+Les appels GPT enregistrent fournisseur, modèle, latence et tokens dans
+`workflow.llm_calls`, sans enregistrer la clé API.
 
----
+## 5. Données et stockage
 
-## 3. Infrastructure (Docker)
+### PostgreSQL
 
-Fichier `docker-compose.yml` à la racine — deux services :
+- `Document` : métadonnées, URL, chemin, hash, statut et date d'ingestion.
+- `FinancialMetric` : KPI, année, valeur, unité, scope, méthode, fiabilité, page,
+  section et citation.
+- `MarketData` : cours, capitalisation, actions, P/E, EPS, beta, dividende, range
+  52 semaines, URL et date de récupération.
+- `Conversation`, `AgentInteraction`, `ToolCall` : mémoire et audit du chat.
+- `QABenchmark` : questions quantitatives et qualitatives de référence.
+- `ScrapingLog` : historique du scraper documentaire.
 
-```yaml
-postgres : image postgres:16, port hôte 5433 → 5432 conteneur
-           (5433 car un PostgreSQL natif occupait déjà 5432)
-           user=hps, password=hps_password, db=hps_financial
-           volume: postgres_data (persistance)
+`FinancialMetric.extraction_method` vaut `regex`, `llm` ou `computed`. Le
+nettoyage ne supprime pas une ligne suspecte : il passe `reliable=False` et explique
+la décision dans `quality_note`.
 
-qdrant   : image qdrant/qdrant, ports 6333 (REST/dashboard) + 6334 (gRPC)
-           volume: qdrant_data (persistance)
+### KPI reconnus
+
+```text
+revenue                    net_income
+ebitda                     ebit
+depreciation_amortization  assets
+liabilities                equity
+cash_flow                  cash
+current_assets             current_liabilities
+retained_earnings          working_capital
+net_debt                   roe
+roa                        operating_margin
+net_margin                 ebitda_margin
+ev                         ev_ebitda
+altman_z
 ```
 
-Les **volumes** garantissent la persistance des données hors du cycle de vie des
-conteneurs. Démarrage : `docker compose up -d postgres qdrant`.
-
-- Dashboard Qdrant : http://localhost:6333/dashboard
-- PostgreSQL : accessible via DBeaver sur `localhost:5433`
-
----
-
-## 4. Modèle de données
-
-### PostgreSQL (via Django ORM)
-
-**`Document`** — catalogue d'un PDF récupéré
-| Champ | Rôle |
-|---|---|
-| `year`, `title`, `document_type`, `language` | métadonnées de filtrage |
-| `source_url`, `file_path` | provenance + chemin disque |
-| `sha256` (unique) | déduplication |
-| `status` (pending/ingested/failed) | suivi du pipeline |
-| `ingested_at` | horodatage |
-
-`document_type` ∈ annual_report, interim_report, esg_report, quarterly_release,
-earnings_presentation, proxy_form.
-
-**`FinancialMetric`** — indicateur chiffré extrait
-| Champ | Rôle |
-|---|---|
-| `document` (FK), `year`, `metric_name` | qui / quand / quoi |
-| `value` (Decimal), `unit` | valeur exacte + devise (MAD) |
-| **`scope`** (consolidated/parent/unknown) | périmètre comptable |
-| **`extraction_method`** (regex/llm) | méthode d'extraction |
-| `page_reference`, `source_text` | traçabilité (citation) |
-| contrainte unique (document, metric_name, year) | |
-
-**`ScrapingLog`** — historique des exécutions du scraper (date, nb nouveaux docs, statut)
-
-**`MarketData`** — relevé boursier horodaté (scrapé, pas extrait des rapports)
-| Champ | Rôle |
-|---|---|
-| `price`, `currency` | cours de l'action au moment du relevé |
-| `market_cap`, `shares_outstanding` | capitalisation + actions en circulation |
-| `pe_ratio`, `eps`, `beta`, `dividend_yield_pct` | ratios de marché bruts (source) |
-| `week52_low`, `week52_high` | range 52 semaines |
-| `source_url`, `scraped_at` | provenance + horodatage |
-
-Chaque scrape **insère une nouvelle ligne** plutôt que d'écraser la précédente — le
-cours bouge, donc un relevé sans horodatage ne veut rien dire.
-
-**`AgentInteraction`** — une question + plan + réponse finale + modèle utilisé
-
-**`ToolCall`** — chaque appel d'outil de l'agent (nom, entrées, sorties, sources, ordre)
-— le journal d'audit exigé par le sujet ("auditable answers").
+Les trois derniers sont liés à la valorisation et ne constituent pas nécessairement
+des séries historiques enregistrées.
 
 ### Qdrant
 
-**Collection `report_chunks_v2`** — deux vecteurs par point :
-- `dense` : 1024 dim, distance cosinus (sémantique)
-- `sparse` : BM25 (lexical)
+Collection active : `report_chunks_v2`.
 
-**Payload** (métadonnées v2) : `document_id`, `year`, `document_type`, `language`,
-`page_number`, `section` (titre), **`section_type`** (income_statement / balance_sheet /
-cash_flow / key_figures / narrative), **`scope`** (consolidated / parent / unknown),
-**`is_table`** (booléen), `content_text`.
+Chaque point contient un vecteur dense BGE-M3, un vecteur sparse BM25 et les champs
+`document_id`, `year`, `document_type`, `language`, `page_number`,
+`section`, `section_type`, `scope`, `is_table` et `content_text`.
 
-*(Collection `report_chunks` = v1, conservée en filet de sécurité, désormais inutilisée.)*
+### État observé le 6 août 2026
 
----
+| Élément | Valeur |
+|---|---:|
+| Documents | 52 |
+| Documents ingérés | 52 |
+| Période documentaire | 2007-2026 |
+| Passages vectorisés annoncés | 11 375 |
+| Lignes KPI | 479 |
+| Lignes KPI fiables | 338 |
+| Questions benchmark | 115 |
+| Quantitatives / qualitatives | 109 / 6 |
+| Snapshots boursiers | 79 |
 
-## 5. Les couches, en détail
+Cet instantané évolue après ingestion, extraction, nettoyage ou collecte.
 
-### 5.1 Acquisition — `scrape_reports.py`
-Un **management command Django** (pas un agent : tâche déterministe). Détecte
-dynamiquement le nombre de pages du pager Drupal du site HPS, parcourt `?page=0..N`,
-parse le HTML (BeautifulSoup), déduit type/année/langue de chaque document, télécharge
-les PDF nouveaux (déduplication par hash SHA-256) dans `data/raw_pdfs/<année>/`, et
-journalise chaque exécution. **Résultat : 52 documents, 2007-2026.**
+## 6. Pipelines documentaires et KPI
 
-### 5.2 Ingestion v2 — `ingest_v2.py`
-Correction racine de la v1 (qui aplatissait les tableaux en texte illisible). Parcourt
-la structure du document Docling (`iterate_items`) et :
-- garde chaque **tableau comme un bloc Markdown structuré** (colonnes préservées) ;
-- **enrichit les métadonnées** : `section_type` (détecté par le titre de section),
-  `scope` (consolidé/société-mère par mots-clés), `is_table` ;
-- génère les embeddings dense (bge-m3) + sparse (bm25) → collection `report_chunks_v2`.
+### 6.1 Acquisition
 
-Robustesse : traitement idempotent (saute les docs déjà en v2), option `--no-ocr`
-(fallback pour PDF dont l'OCR crashe), traitement par lots (mémoire bornée).
-**Résultat : 11 375 chunks, dont 2 524 tableaux structurés.**
+`scrape_reports.py` parcourt le pager du site HPS, classe les liens, télécharge les
+nouveaux PDF, calcule leur SHA-256 et écrit un `ScrapingLog`. Les fichiers sont
+rangés dans `data/raw_pdfs/<année>/`.
 
-### 5.3 Extraction KPI propre — `kpi_extraction.py` + `extract_kpi.py`
-Pipeline **offline** produisant une table KPI validée (approche "ETL", pas à la volée) :
-1. **Cible** les chunks des états financiers via les métadonnées v2 (section_type ∈
-   {income_statement, balance_sheet, cash_flow, key_figures}).
-2. **Chaîne LCEL** : `prompt | qwen3.5(JSON) | parser Pydantic` → KPI structurés.
-   Le contrat Pydantic impose : `metric` (clé canonique), `value` (entier), `scope`,
-   `quote` (citation), `page`.
-3. **Validation déterministe** : plausibilité (fourchette réaliste) + cohérence
-   citation↔valeur (le chiffre doit apparaître dans sa citation). Sinon → rejeté.
-4. Écrit dans `FinancialMetric` avec `method=llm`, `scope`, citation.
-**Résultat : 119 KPI validés, consolidés et cités (CA 2019→2024 : 683M → 1 204M MAD).**
+### 6.2 Ingestion v2
 
-### 5.4 Recherche hybride — `retrieval.py` (`HybridRetriever`)
-La brique de récupération, réutilisée par l'agent. À partir d'une question :
-1. vectorise en dense (bge-m3) **et** sparse (bm25) — mêmes modèles qu'à l'ingestion ;
-2. lance une requête Qdrant combinant les deux (prefetch), fusionnée par **RRF**
-   (Reciprocal Rank Fusion) côté serveur ;
-3. filtre par métadonnée (year, document_type, language, document_ids, **section_type,
-   scope, is_table**) ;
-4. renvoie les top-k chunks avec source complète.
+`ingest_v2.py` utilise Docling et `iterate_items` pour conserver les tableaux comme
+blocs Markdown. Il enrichit chaque chunk avec le type de section, le périmètre et
+`is_table`, puis génère les deux représentations dense/sparse.
 
-### 5.5 Outils de l'agent — `tools.py`
-| Outil | Rôle | Fiabilité |
+Le traitement est idempotent, borné par lots et propose `--no-ocr` pour les PDF
+problématiques. `ingest_documents.py` est la v1 historique.
+
+### 6.3 Extraction textuelle
+
+Le flux `kpi_extraction.py` et `extract_kpi.py` :
+
+1. cible les états financiers et tableaux ;
+2. demande un JSON structuré à Qwen3.5 ;
+3. valide le contrat avec Pydantic ;
+4. vérifie plausibilité, signe, devise et citation ;
+5. écrit valeur, scope, page et preuve.
+
+`backfill_metric.py` traite un KPI isolé pour les années manquantes.
+
+### 6.4 Extraction visuelle
+
+`backfill_kpis_vision.py` et `backfill_metric_vision.py` rendent une page PDF en
+image, l'envoient à Qwen2.5-VL puis appliquent les validations avant écriture. La
+vision est un second chemin ciblé, pas une validation automatique de tout résultat.
+
+### 6.5 Nettoyage et ratios
+
+`clean_kpis.py` est en dry-run par défaut. Il repère les citations incompatibles,
+mauvaises devises, sous-totaux, magnitudes aberrantes, signes incohérents et confusions
+comptables. Avec `--apply`, la ligne est marquée non fiable sans être supprimée.
+
+`compute_ratios.py` calcule en Python les ratios dont les composants fiables existent.
+
+## 7. Retrieval RAG
+
+### Recherche hybride
+
+`HybridRetriever.search()` :
+
+1. produit l'embedding dense BGE-M3 ;
+2. produit l'embedding sparse BM25 local ;
+3. lance deux prefetch Qdrant ;
+4. fusionne par RRF côté serveur ;
+5. applique les filtres année, type, langue, document, section et scope.
+
+Le dense retrouve le sens. Le sparse favorise les termes, années et libellés exacts.
+
+### Recherche avancée
+
+`search_advanced()` ajoute :
+
+1. jusqu'à trois reformulations prudentes avec Qwen3.5 ;
+2. fusion et déduplication des candidats ;
+3. reranking cross-encoder Jina multilingue ;
+4. MMR pour réduire les passages quasi identiques.
+
+Les outils financiers utilisent surtout l'advanced retrieval ciblé. Une valeur déjà
+fiable dans PostgreSQL ne repasse pas inutilement par Qdrant. Si une série est
+incomplète, les années manquantes sont signalées ; le backfill offline reste le chemin
+prévu pour enrichir la base.
+
+Si Ollama distant est temporairement inaccessible, le retrieval ne bloque plus chaque
+branche pendant une minute. Après un délai configurable de 5 secondes, il continue en
+mode sparse BM25 local avec un pool réduit et MMR, puis retente le dense après un backoff de
+120 secondes. Dès que le serveur revient, le chemin dense+sparse et la fusion RRF sont
+automatiquement rétablis. Cette dégradation évite une panne totale, mais sa qualité
+sémantique peut être inférieure au mode hybride complet et le reranker Jina est alors
+temporairement contourné.
+
+Un score RRF ou un logit de reranker n'est pas présenté comme un pourcentage de
+confiance. Le frontend montre plutôt rang, citation, page et preuve.
+
+## 8. Agents, routage et multi-hop
+
+### Agents
+
+- Financial Agent : KPI, séries, ratios, marché et valorisation.
+- Document Agent : stratégie, risques, RSE/ESG et gouvernance.
+- Supervisor : spécialistes comme outils et orchestration des graphiques.
+- SmartRouter : entrée principale de l'API, conçue pour limiter les appels inutiles.
+
+Les prompts actifs sont stockés dans `agent/prompts/` et chargés par le
+`PromptRegistry`. Leur sélection par tâche est déterministe : aucun appel LLM
+supplémentaire n'est utilisé pour choisir un prompt.
+
+### Routage
+
+```text
+Question
+  +-- Query Intelligence -------------------> correction, entités, intention
+  +-- terme financier ambigu ---------------> clarification, 0 LLM
+  +-- KPI simple disponible -----------------> fast metric, 0 LLM
+  +-- question boursière simple -------------> fast market, 0 LLM
+  +-- série + graphique déterminable --------> fast chart, 0 LLM
+  +-- relation complexe, >= 2 thèmes --------> multi-hop
+  +-- financier uniquement ------------------> Financial Agent
+  +-- qualitatif uniquement -----------------> Document Agent
+  +-- financier + qualitatif ----------------> branches spécialisées
+  +-- graphique non déterministe ------------> Supervisor
+  +-- question trop vague -------------------> demande de précision
+```
+
+Les chemins rapides expliquent les réponses quasi instantanées : lecture SQL et calcul
+Python, sans génération LLM.
+
+### Query Intelligence Engine
+
+Toute question reçue par `/api/ask` traverse d'abord une couche déterministe commune :
+
+1. nettoyage Unicode, espaces, apostrophes et ponctuation ;
+2. correction contrôlée avec RapidFuzz et un lexique financier protégé ;
+3. identification des KPI, années, produits, sociétés et régions ;
+4. détection de l'intention, du type de relation et du workflow recommandé ;
+5. clarification immédiate des termes ambigus comme `rentabilité`, `marge`, `profit`
+   ou `cash` lorsqu'aucun périmètre précis n'est donné.
+
+`HPS`, `CA`, `EBIT`, `EBITDA`, `ROE`, `ROA`, `PER`, `EPS`, `PowerCARD`, `RSE` et
+`ESG` sont protégés contre l'autocorrection. La question originale reste enregistrée ;
+seule la version normalisée est transmise aux workflows. L'objet d'audit contient
+`original_query`, `cleaned_query`, `corrected_query`, `normalized_query`, corrections,
+entités, intention, confiance, ambiguïtés et workflow recommandé.
+
+Une réponse à une clarification, par exemple `marge nette`, hérite de la période du
+tour précédent dans la même conversation. Le workflow recommandé pilote directement
+le Financial Agent ou le Document Agent et n'est pas seulement informatif.
+
+### Questions mixtes
+
+Une demande chiffrée et qualitative peut utiliser deux branches. Si le KPI est reconnu,
+le chemin déterministe sert les valeurs validées et lance un retrieval documentaire
+borné. Un `RunnableParallel` reste disponible lorsque cette composition ne suffit pas.
+
+### Workflow multi-hop
+
+Le multi-hop ne se déclenche pas pour tout graphique. Il exige un langage de relation
+(lien, influence, impact, contribution, explication, conséquence) et au moins deux
+familles de sujets reconnues.
+
+1. GPT-4o-mini produit un plan JSON de 2 à 6 tâches atomiques.
+2. Le code rejette les types, KPI, années et concepts non demandés.
+3. `ThreadPoolExecutor` lance les étapes indépendantes en parallèle.
+4. Variations et CAGR sont calculés seulement sur une série compatible.
+5. l'Evidence Verifier contrôle couverture, sources, conflits et données manquantes ;
+6. il peut lancer un retry ciblé, puis arrête proprement si les preuves restent insuffisantes ;
+7. le Comparative Analysis Engine calcule écarts, CAGR, tendances et prépare les séries graphiques ;
+8. pour les plus forts écarts non expliqués, il peut lancer jusqu'à deux recherches documentaires ciblées en parallèle ;
+9. le Financial Commentary Engine rédige à partir du pack validé et du pack comparatif, sans calcul ni retrieval ;
+10. le graphique dépendant est produit après le commentaire, sur une série unique complète ;
+11. le plan, les outils, les sources, les packs, le commentaire et les temps sont renvoyés pour audit.
+
+Types autorisés : `document_search`, `financial_series`, `market_snapshot` et
+`valuation`.
+
+```text
+              planner GPT-4o-mini
+                        |
+          +-------------+--------------+
+          |             |              |
+ document_search   financial_series   market/valuation
+          |             |              |
+          +------ exécution parallèle -+
+                        |
+                  Evidence Builder
+                        |
+                 Evidence Verifier
+                    /        \
+             retry ciblé    preuves prêtes
+                    \        /
+           Comparative Analysis Engine
+                    /        \
+       facteurs absents    analyse complète
+          retrieval ciblé        |
+                    \        /
+             Financial Commentary Engine
+                        |
+        Executive Summary Engine (si demandé)
+                        |
+        Financial Report Generator (si demandé)
+                        |
+                chart optionnel + export PDF
+```
+
+Le Financial Commentary Engine choisit déterministement un niveau `executive`,
+`standard` ou `detailed`. Il distingue fait déclaré, calcul validé, facteur causal
+explicitement documenté et simple contexte. Une simultanéité ne suffit jamais à
+affirmer une causalité. Une garde finale rejette tout chiffre, page ou causalité absent
+du brief et utilise alors un commentaire déterministe sourcé.
+
+### Executive Summary Engine
+
+Cette couche de restitution n'est activée que pour une demande explicite de synthèse
+exécutive, de COMEX ou de comité de direction. Elle reçoit le commentaire financier,
+les tendances comparatives, l'état de vérification et les passages qualitatifs déjà
+présents dans l'Evidence Pack. Elle n'interroge aucun outil et ne recalcule aucun KPI.
+
+Pour un dossier principalement chiffré, la sélection et la rédaction sont
+déterministes afin d'éviter un appel LLM inutile. Les principaux KPI, points hauts,
+points bas, évolutions et limites sont alors restitués immédiatement. Les extraits
+documentaires sont repris avec le rapport et la page. GPT-4o-mini n'intervient que si
+des facteurs documentés doivent être fusionnés; une garde rejette les nouveaux
+chiffres, les affirmations qualitatives non citées et les recommandations absentes des
+preuves. Le chemin des questions simples reste inchangé.
+
+### Financial Report Generator
+
+Le `Financial Report Generator` est la couche finale de restitution. Il ne lance pas
+de nouvelle recherche documentaire, ne recalcule pas les KPI et ne demande pas au LLM
+d'inventer des éléments. Il assemble uniquement les sorties déjà validées par le
+StateGraph : preuves, vérification, analyse comparative, commentaire financier,
+synthèse exécutive, données de marché éventuelles, graphiques et références.
+
+Le comportement est volontairement conversationnel :
+
+1. l'utilisateur demande un rapport financier ou un livrable PDF ;
+2. le `Report Planner` inspecte l'Analysis Package sans rédiger de contenu et propose
+   un profil, un niveau de détail, un style, un format et uniquement les sections pour
+   lesquelles des données sont disponibles ;
+3. le chat s'arrête sur une vraie étape Human-in-the-Loop. L'utilisateur choisit le
+   profil (direction, détaillé, audit, académique ou comité), active ou retire les
+   sections, puis décide d'inclure les graphiques, les sources, l'Explainability et
+   les données non vérifiées ;
+4. aucune rédaction n'est lancée avant le clic `Valider et générer le brouillon` ;
+5. la configuration validée est enregistrée avec l'interaction et devient
+   contraignante pour le `Financial Report Generator` ;
+6. le brouillon est produit dans la même interaction. L'utilisateur peut demander des
+   modifications sans perdre le contexte ni créer de nouveaux chiffres ;
+7. le second contrôle humain `Valider et exporter en PDF` fabrique le livrable final.
+
+La charte du rapport est également explicite dans l'écran de configuration : violet
+HPS `#7047EB`, bleu HPS `#4F8DF7`, bleu clair `#74C7F5`, vert positif, orange
+d'attention, rouge de risque et gris de métadonnées. Elle est appliquée à la
+couverture, aux en-têtes, tableaux, graphiques, encadrés et références. Les tableaux
+de KPI sont construits dynamiquement depuis les séries validées ; aucune valeur
+financière n'est codée en dur dans le générateur.
+
+L'export PDF est produit côté Django avec `reportlab`. Chaque PDF contient le logo
+texte `HPS/` en haut à gauche, le titre centré `Rapport financier HPS`, les sections
+du rapport après l'en-tête, les tableaux Markdown convertis en tableaux PDF, les
+graphiques déjà générés par `chart_tool` et les références documentaires. Les
+consignes de validation affichées dans le chat sont retirées avant l'export afin de
+ne pas polluer le livrable final.
+
+Deux endpoints dédiés gèrent cette couche :
+
+- `POST /api/reports/generate` : enregistre la configuration humaine et génère le
+  brouillon dans la même interaction ;
+- `POST /api/reports/export-pdf` : exporte le dernier brouillon de rapport validé
+  dans la conversation ;
+- `GET /api/report-file?filename=...` : ouvre le PDF généré dans le navigateur.
+
+Le frontend affiche un bouton `Valider et exporter en PDF` uniquement sur les
+réponses produites par `financial_report_generator`. L'utilisateur peut donc
+relire le brouillon, demander des changements, puis générer le fichier final au bon
+moment. Cette étape évite de produire un rapport figé trop tôt et respecte le mode de
+travail attendu pour une démonstration : analyse, validation, puis livrable.
+
+### Comparative Analysis Engine
+
+Le moteur comparatif ne constitue pas un nouvel agent LLM. Il reçoit uniquement les
+faits utilisables de l'Evidence Pack et produit un `Comparative Analysis Pack` :
+
+- valeurs comparables par KPI et année ;
+- écarts absolus et relatifs entre périodes successives ;
+- variation cumulée et CAGR lorsque la série ne traverse pas zéro ;
+- tendance croissante, décroissante, stable, mixte ou volatile ;
+- point haut, point bas et retournements de tendance ;
+- variations significatives, fixées à 10 % pour les montants et 2 points pour les ratios ;
+- facteurs explicitement documentés et références correspondantes ;
+- années ou explications manquantes ;
+- données `labels/values` prêtes pour le Chart Tool.
+
+La comparaison inter-rapports réutilise ce même contrat. Par exemple, le moteur peut
+comparer le chiffre d'affaires de l'exercice 2023 dans le rapport 2023 avec la colonne
+comparative 2023 du rapport 2024. Les lignes correspondent par KPI et périmètre, puis
+l'écart est calculé en Python avec les deux pages sources.
+
+Les demandes Budget/Réalisé et Forecast/Réalisé sont reconnues, mais restent marquées
+`not_available` tant qu'aucune source budgétaire ou prévisionnelle validée n'est
+présente. Le moteur ne fabrique jamais ces valeurs.
+
+Le routage est fondé sur les exigences normalisées de la question. Les comparaisons
+multi-KPI, les explications d'écarts, Budget/Réalisé, Forecast/Réalisé et les
+graphiques multi-séries utilisent le StateGraph comparatif. Une consultation ou une
+comparaison historique simple à un seul KPI reste sur le chemin SQL déterministe,
+plus rapide. Cette règle couvre les formulations équivalentes et ne dépend pas d'une
+liste de questions codées en dur.
+
+La rédaction GPT possède un timeout dédié de 15 secondes. En cas d'indisponibilité du
+proxy, le système ne relance pas Ollama pour cette étape et produit immédiatement une
+synthèse comparative déterministe à partir des tendances et calculs validés. Les
+outils financiers, les preuves et les graphiques restent utilisables sans LLM.
+
+## 9. Outils financiers et graphiques
+
+| Outil | Fonction |
+|---|---|
+| `retriever_tool` | recherche avancée avec passages et pages |
+| `document_context_tool` | contexte qualitatif sourcé |
+| `financial_context_tool` | recherche limitée aux sections financières |
+| `kpi_tool` | consultation des KPI structurés fiables |
+| `financial_series_tool` | série annuelle citée |
+| `compare_metric_tool` | comparaison multi-années contrôlée |
+| `calculator_tool` | growth, CAGR, ratio, somme, moyenne |
+| `market_data_tool` | dernier snapshot boursier horodaté |
+| `valuation_tool` | EV/EBITDA et Altman Z si les composants existent |
+| `chart_tool` | rendu matplotlib vers PNG |
+
+### Formules
+
+```text
+Variation (%) = (finale - initiale) / |initiale| * 100
+CAGR = (finale / initiale)^(1 / nombre d'années) - 1
+Marge nette = résultat net / chiffre d'affaires * 100
+Marge opérationnelle = EBIT / chiffre d'affaires * 100
+Marge EBITDA = EBITDA / chiffre d'affaires * 100
+ROE = résultat net / capitaux propres * 100
+ROA = résultat net / total actif * 100
+Fonds de roulement = actif circulant - passif circulant
+Dette nette = dette financière brute - trésorerie
+Valeur d'entreprise = capitalisation boursière + dette nette
+EV/EBITDA = valeur d'entreprise / EBITDA
+```
+
+Le CAGR n'est pas calculé si la série traverse zéro ou commence par une valeur non
+positive. Un graphique partiel n'est pas présenté comme une série complète.
+
+Types : `bar`, `bar_horizontal`, `line`, `pie`, `area`. Couleurs : rouge,
+orange, jaune, vert, bleu, turquoise, violet, gris, noir ou hexadécimal. Les barres et
+camemberts peuvent demander une couleur par valeur. Un suivi réutilise la série du tour
+précédent sans refaire le retrieval.
+
+## 10. Frontend et API
+
+### Pages React
+
+- **Accueil** : cours HPS, variation, CA, indicateurs, sources et accès au chat.
+- **Chat** : composer, questions populaires, Markdown, tableaux, graphiques, choix des
+  couleurs, historique et sources.
+- **Documents** : statistiques, import PDF, filtres, années, statut d'indexation,
+  ouverture du PDF et santé de la base.
+- **EvidencePanel** : source cliquable, page citée, navigation, zoom, citation exacte
+  et ouverture du PDF complet.
+
+Les styles Accueil et Documents sont séparés dans leurs fichiers CSS. Le thème est
+persisté dans `localStorage` et appliqué via `data-theme`.
+
+L'import enregistre le PDF et une ligne `Document` en `pending`. Il ne lance pas
+encore automatiquement `ingest_v2` dans un worker.
+
+### Endpoints
+
+| Méthode | Endpoint | Fonction |
 |---|---|---|
-| `retriever_tool` | recherche qualitative + chiffres cités | hybride |
-| `kpi_tool` | indicateur chiffré (table LLM propre, dédupliqué, plausibilité) | ✅ validé |
-| `financial_series_tool` | série pluriannuelle (décomposée année/année + vérif. citation) | ✅ |
-| `calculator_tool` | croissance / CAGR / ratio (déterministe, jamais le LLM) | ✅ |
-| `chart_tool` | graphique matplotlib → PNG | ✅ |
-
-Principe : le LLM **décide** quel outil ; l'outil **fait** le travail en code
-déterministe. Les chiffres ne sont jamais inventés par le modèle.
-
-### 5.6 Données de marché — `market_data.py` + `market_data_tool`
-Les rapports financiers HPS ne contiennent aucune donnée boursière (cours, P/E,
-capitalisation) — il faut une source externe. `services/market_data.py` scrape
-`stockanalysis.com/quote/cbse/HPS/` en HTTP simple (pas de navigateur nécessaire :
-la page est rendue côté serveur).
-
-**Pourquoi ce site et pas Investing.com** : Investing.com est protégé par Cloudflare
-Bot Management — testé en direct, bloqué (403) aussi bien en `requests` simple qu'en
-vrai navigateur Playwright headless. stockanalysis.com répond en ~0,5s sans blocage,
-et ses chiffres sont cohérents en interne (P/E × EPS et Capitalisation/Actions
-donnent le même cours implicite, à 0,2 MAD près) et concordent avec Investing.com sur
-tous les champs comparables sauf la capitalisation (écart normal, lié à l'horodatage
-du cours).
-
-`market_data_tool()` (dans `tools.py`) sert le dernier relevé en base (`MarketData`,
-cache de 6h, re-scrape automatique au-delà) et calcule en plus un **P/E "maison"**
-(capitalisation ÷ notre résultat net déjà extrait et vérifié des rapports HPS), pour
-comparaison avec le P/E affiché par la source boursière — les deux peuvent diverger
-si leur résultat net TTM ne couvre pas exactement le même exercice que le nôtre.
-
-L'agent financier **refuse explicitement** de répondre sur l'EV/EBITDA ou le score
-Altman Z (testé, confirmé) : leur calcul demande la dette financière nette, la
-trésorerie et le fonds de roulement, qui ne sont pas encore des indicateurs extraits
-des rapports — mieux vaut le dire que d'approximer avec le Total Passif (trompeur,
-il inclut les dettes fournisseurs).
-
-### 5.7 Agent unique — `single_agent.py` + `ask.py`
-Agent ReAct (LangGraph `create_react_agent`) piloté par qwen3.5:9b, équipé des outils.
-System prompt durci : recopie exacte des chiffres, citations obligatoires, devise MAD,
-interdiction d'inventer. Chaque exécution est journalisée (AgentInteraction / ToolCall).
-Testé et fonctionnel sur : questions qualitatives (RSE), chiffre unique (CA 2024).
-
-### 5.8 Valorisation — `valuation_tool` + backfill des indicateurs de bilan
-`market_data_tool` répond aux questions purement boursières (cours, capi, P/E,
-dividende) ; `valuation_tool` combine le bilan (rapports) avec la capitalisation
-actuelle pour calculer **EV/EBITDA** et le **score Altman Z**. Chaque champ null
-est accompagné d'un `_note` qui explique précisément ce qui manque (typiquement
-`retained_earnings` pour le Z-score), plutôt que de renvoyer une approximation.
-
-Pour rendre ces calculs possibles, `backfill_metric.py` a extrait indicateur par
-indicateur les nouveaux postes de bilan nécessaires : `cash`, `current_assets`,
-`current_liabilities`, `retained_earnings`, `net_debt` (calculé), `working_capital`
-(calculé) — chacun avec sa propre recherche + prompt ciblé, ses règles de rejet
-anti-piège écrites au fur et à mesure des erreurs trouvées (bugs #15-22 puis
-#23-28 ci-dessous).
-
-### 5.9 Architecture distribuée (optionnelle)
-Ollama (qwen3.5:9b + bge-m3) peut tourner sur une autre machine du LAN via la
-variable d'environnement `OLLAMA_BASE_URL` — configurée dans `backend/.env`.
-Sur la machine cible : `setx OLLAMA_HOST 0.0.0.0` (Windows) puis `ollama serve`,
-et ouvrir le port 11434 dans le pare-feu. Testé en vrai avec un Ryzen 9 5900X +
-RTX 4060 (32 Go) : quelques millisecondes de réseau au-dessus de `localhost`
-en LAN, largement compensées par la fin des plantages mémoire côté Mac (Docker
-et Ollama se battaient pour la RAM). Chaque `ChatOllama(base_url=...)` du code
-lit ce même token, donc un seul changement de config bascule tout le pipeline.
-
-### 5.10 Scraping planifié — `scripts/scrape_market_data_cron.sh`
-Un agent `launchd` (macOS, préféré à `crontab` qui exige un accès disque
-complet) lance `scrape_market_data` toutes les heures, survit aux redémarrages
-(`RunAtLoad: true`). Chaque exécution ajoute une nouvelle ligne `MarketData`
-(jamais d'écrasement) : c'est ce qui construit l'historique de prix nécessaire
-à une vraie variation jour/jour et à la mini-courbe de la page d'accueil.
-Fichier `plist` généré à la volée puis chargé via `launchctl load`.
-
-### 5.11 Frontend — page d'accueil + graphiques interactifs
-- **Page d'accueil** (`pages/HomePage.jsx` + `HomePage.css`) — dashboard qui
-  agrège l'endpoint `/api/dashboard` (KPI + marché + sources). Design minimaliste
-  type Linear/Stripe : police Inter locale (`@fontsource-variable/inter`),
-  palette rouge/orange/jaune stricte, thème clair/sombre commuté sur
-  `data-theme` du `<html>` (persisté en `localStorage`). CSS scopé sous
-  `.home-page` pour ne pas polluer les autres pages.
-- **Sélecteur de graphique** — quand une question demande un graphique sans
-  préciser le type/couleur, un composant `ChartPicker` (cartes avec aperçu
-  SVG) apparaît sous la réponse ; le choix envoie automatiquement un message
-  de suivi. La détection "il faut choisir" se fait **côté backend sur les
-  vrais appels d'outils** (`views.py::ask_api`), pas sur une balise texte —
-  le modèle 9B n'émet pas de marqueur littéral de façon fiable.
-- **Graphiques** — 5 types (barres, barres horizontales, courbe, camembert,
-  aire), 9 couleurs nommées. Barres et camembert utilisent une rotation de
-  palette (une couleur par catégorie) plutôt qu'une couleur unique ; le texte
-  à l'intérieur d'une part choisit noir ou blanc automatiquement selon la
-  luminosité de cette part (formule WCAG).
-- **Lightbox** — clic sur un graphique = agrandissement plein écran, clic
-  droit natif pour télécharger. Fermeture par clic hors image ou touche Échap.
-
----
-
-## 6. Installation & démarrage
+| POST | `/api/ask` | réponse, outils, sources, temps et workflow |
+| GET | `/api/dashboard` | KPI, marché et compteurs Accueil |
+| GET | `/api/conversations` | historique |
+| GET | `/api/conversations/<id>` | tours d'une conversation |
+| GET | `/api/documents` | catalogue et vectorisation |
+| POST | `/api/documents/upload` | ajout PDF, max 50 Mo |
+| GET | `/api/document-preview` | PNG d'une page PDF |
+| GET | `/api/document-file` | PDF original |
+| GET | `/api/chart-image/<filename>` | graphique généré |
 
 ```bash
-# 1. Infrastructure
+curl -X POST http://127.0.0.1:8000/api/ask \
+  -H 'Content-Type: application/json' \
+  -d '{"question":"Quel était le chiffre d’affaires de HPS en 2024 ?","agent":"multi","history":[]}'
+```
+
+La réponse expose `answer`, `tools`, `sources`, `elapsed`, `conversation_id`,
+`query_intelligence`, `chart_choice_needed`, `chart_series_labels` et parfois
+`workflow`.
+
+## 11. Ollama distant avec Tailscale
+
+Tous les modèles Ollama sont prévus sur le PC distant. Le Mac conserve Django,
+Docling, FastEmbed, PostgreSQL, Qdrant et React.
+
+### PC serveur
+
+1. Installer Tailscale et rejoindre le même tailnet que le Mac.
+2. Installer Ollama et les modèles :
+
+```powershell
+ollama pull bge-m3
+ollama pull qwen3.5:9b
+ollama pull qwen2.5vl:7b
+```
+
+3. Autoriser Ollama à écouter hors de localhost, puis relancer le service :
+
+```powershell
+setx OLLAMA_HOST "0.0.0.0:11434"
+```
+
+4. Autoriser TCP 11434 pour le réseau privé/Tailscale. Ne pas exposer directement
+   Ollama sur Internet.
+
+### Mac client
+
+```bash
+curl http://100.x.x.x:11434/api/tags
+```
+
+```dotenv
+OLLAMA_BASE_URL=http://100.x.x.x:11434
+OLLAMA_REMOTE_ONLY=True
+```
+
+`ollama_config.py` centralise l'adresse. En mode remote-only, `localhost`,
+`127.0.0.1` et `::1` sont refusés.
+
+Le stockage et les modèles Ollama sont privés et distribués via Tailscale. Quand le
+fournisseur `openai` est actif, le prompt et le Financial Evidence Pack transitent
+également vers l'API OpenAI-compatible configurée.
+
+## 12. Installation et démarrage
+
+Prérequis : Docker, Python 3.14, Node.js/npm, Tailscale sur les deux machines et
+Ollama avec les trois modèles sur le PC.
+
+### Backend
+
+```bash
 docker compose up -d postgres qdrant
 
-# 2. Environnement Python (Python 3.14 via Homebrew)
 cd backend
 /opt/homebrew/bin/python3.14 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
-
-# 3. Base de données
+cp .env.example .env
 python manage.py migrate
-python manage.py createsuperuser   # pour l'admin
-
-# 4. Modèles Ollama (locaux)
-ollama pull bge-m3          # embeddings
-ollama pull qwen3.5:9b      # raisonnement / extraction
-ollama pull qwen2.5vl:7b    # vision (diagrammes)
-
-# 5. Collection vectorielle
-python manage.py setup_qdrant
+python manage.py runserver
 ```
 
-Config via `backend/.env` (DB, Qdrant, dimensions). Admin Django : `python manage.py
-runserver` → http://127.0.0.1:8000/admin/
+Configuration hybride minimale dans `backend/.env` :
 
----
+```dotenv
+REASONING_LLM_PROVIDER=openai
+PLANNER_LLM_PROVIDER=openai
+SYNTHESIS_LLM_PROVIDER=openai
+AGENT_LLM_PROVIDER=openai
+OPENAI_API_KEY=...
+OPENAI_BASE_URL=https://api.openai.com/v1
+OPENAI_MODEL=gpt-4o-mini
+OPENAI_SYNTHESIS_MAX_TOKENS=1800
+OPENAI_FALLBACK_TO_OLLAMA=True
+OLLAMA_REASONING_MODEL=qwen3.5:9b
+```
 
-## 7. Commandes disponibles
+`OPENAI_SYNTHESIS_MAX_TOKENS` est une limite, pas une longueur imposée : le modèle
+s'arrête dès que la réponse est terminée. La clé réelle ne doit jamais être commitée.
+
+Backend : `http://127.0.0.1:8000`
+
+Admin : `http://127.0.0.1:8000/admin/`
+
+Qdrant : `http://127.0.0.1:6333/dashboard`
+
+### Frontend
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Vite affiche l'URL réelle, généralement `http://localhost:5173`.
+
+### Initialisation d'une base vide
+
+```bash
+cd backend
+source venv/bin/activate
+python manage.py scrape_reports
+python manage.py setup_qdrant
+python manage.py ingest_v2
+python manage.py extract_kpi
+python manage.py clean_kpis --apply
+python manage.py compute_ratios
+python manage.py build_benchmark --clear
+```
+
+Ingestion et extraction peuvent être longues. Les étapes séparées permettent la reprise
+et l'audit.
+
+## 13. Commandes
 
 | Commande | Rôle |
 |---|---|
-| `python manage.py scrape_reports` | Scrape le site HPS, télécharge les nouveaux PDF |
-| `python manage.py scrape_market_data` | Scrape un relevé boursier HPS (cours, capi, P/E, beta...) |
-| `python manage.py setup_qdrant` | Crée la collection Qdrant v1 |
-| `python manage.py ingest_documents` | Ingestion v1 (obsolète) |
-| `python manage.py ingest_v2 [--no-ocr] [--max-new N]` | Ingestion v2 (table-aware) |
-| `python manage.py extract_kpi [--skip-done] [--clear-llm]` | Extraction KPI propre (LLM), tous indicateurs en un passage |
-| `python manage.py backfill_metric --metric <nom> [--language fr\|en\|all] [--dry-run]` | Ré-extraction CIBLÉE d'UN SEUL indicateur, pour les rapports où il manque |
-| `python manage.py clean_kpis [--apply] [--reset]` | Détecte/marque les KPI corrompus (dry-run par défaut) |
-| `python manage.py compute_ratios [--clear]` | Calcule EBITDA/ROE/ROA/marges à partir des KPI validés |
-| `python manage.py search "<question>" [--years] [--types]` | Test recherche hybride |
-| `python manage.py ask "<question>"` | Interroger l'agent unique |
-| `python manage.py ask_multi "<question>"` | Interroger le **multi-agent superviseur** |
-| `python manage.py build_benchmark [--clear] [--min-year N]` | Construire le benchmark QA |
-| `python manage.py evaluate --retriever hybrid\|advanced [--search-all] [--targeted]` | Précision retrieval |
-| `python manage.py evaluate_answers [--sample N]` | Answer accuracy bout-en-bout |
+| `python manage.py scrape_reports` | télécharger les nouveaux rapports |
+| `python manage.py scrape_market_data` | ajouter un snapshot boursier |
+| `python manage.py setup_qdrant` | créer/configurer Qdrant |
+| `python manage.py ingest_documents` | ancienne ingestion v1 |
+| `python manage.py ingest_v2 [--no-ocr] [--max-new N]` | ingestion active |
+| `python manage.py extract_kpi [--skip-done] [--clear-llm]` | extraction textuelle |
+| `python manage.py backfill_metric --metric <nom> [...]` | compléter un KPI |
+| `python manage.py backfill_kpis_vision [...]` | backfill vision global |
+| `python manage.py backfill_metric_vision [...]` | backfill vision ciblé |
+| `python manage.py clean_kpis [--apply] [--reset]` | auditer/nettoyer les KPI |
+| `python manage.py compute_ratios [--clear]` | calculer les ratios |
+| `python manage.py search "<question>" [...]` | tester le retrieval |
+| `python manage.py ask "<question>"` | tester l'agent historique |
+| `python manage.py ask_multi "<question>"` | tester le superviseur |
+| `python manage.py build_benchmark [...]` | construire le benchmark |
+| `python manage.py evaluate --retriever hybrid\|advanced [...]` | retrieval |
+| `python manage.py evaluate_answers [--sample N]` | réponses finales |
+| `python manage.py test documents` | tests Django |
 
-**Endpoints API supplémentaires** :
-| Endpoint | Rôle |
-|---|---|
-| `GET /api/dashboard` | Résumé KPI (rapports) + snapshot marché (bourse) + comptages de sources — consommé par la page d'accueil (`HomePage.jsx`). Sépare strictement base/bourse : jamais un chiffre qui mélange les deux sources sans le dire. |
+Le script `scripts/scrape_market_data_cron.sh` peut être lancé par `launchd` chaque
+heure. Cela concerne le marché, pas encore les nouveaux rapports annuels.
 
-**Scraping planifié (macOS)** : agent `launchd` chargé via
+## 14. Évaluation et couverture
+
+### Benchmark
+
+La base contient 115 questions : 109 quantitatives issues de valeurs fiables et 6
+qualitatives manuelles.
+
+Dernier résultat historique documenté sur 58 questions quantitatives et 6 qualitatives,
+en mode `--search-all --targeted`, `k=5` :
+
+| Catégorie | Hybrid | Advanced |
+|---|---:|---:|
+| Quantitatif P@1 | 68,2 % | 81,0 % |
+| Quantitatif P@3 | 97,7 % | 100 % |
+| Quantitatif MRR | 0,822 | 0,894 |
+| Qualitatif P@5 | 66,7 % | 33,3 % |
+| Qualitatif MRR | 0,367 | 0,200 |
+
+Ces résultats sont historiques, pas le score officiel des 115 questions actuelles.
+L'échantillon qualitatif de 6 questions est trop petit pour conclure. Un test historique
+de réponses sur 15 questions de bilan avait obtenu 15/15 ; il ne remplace pas une
+comparaison complète des architectures.
+
+### Multi-hop et temps
+
+Chaque exécution fournit :
+
+```json
+{
+  "planning": 0.0,
+  "parallel_execution": 0.0,
+  "synthesis": 0.0,
+  "chart": 0.0,
+  "total": 0.0,
+  "individual_steps": {}
+}
 ```
-launchctl load ~/Library/LaunchAgents/com.hps.scrape-market-data.plist
+
+Les nombres sont mesurés pour la requête courante. Le benchmark LLM peut être relancé :
+
+```bash
+python manage.py benchmark_reasoning_llms --limit 5
 ```
-Un nouveau `MarketData` est créé toutes les heures, `RunAtLoad: true` (survit
-aux redémarrages du Mac). Voir §5.10.
+
+Mesure du 10 août 2026, cinq questions multi-hop réelles, une exécution par cas,
+même PostgreSQL/Qdrant et même Ollama distant pour les embeddings :
+
+| Mesure | GPT-4o-mini | Qwen3.5 9B |
+|---|---:|---:|
+| Temps total moyen | 33,78 s | 37,49 s |
+| Temps total médian | 27,02 s | 36,56 s |
+| Synthèse médiane | 6,92 s | 21,27 s |
+| Tokens de sortie moyens | 708 | 939 |
+| Citations `rapport + page` moyennes | 7,0 | 0,0 |
+| Réponses intégralement en français | 5/5 | 2/5 |
+
+Le résultat détaillé est écrit dans `tmp/llm-benchmark-*.json`. Il s'agit d'un petit
+benchmark fonctionnel, pas d'une mesure statistique définitive : le proxy GPT a produit
+un outlier à 72,9 s et le réseau/reranker fait varier la latence. La revue qualitative
+montre aussi que GPT peut encore surinterpréter un lien causal ; les citations et le
+pack de preuves doivent rester visibles pour contrôle.
+
+### Couverture fiable 2007-2025
+
+| KPI | Années | Couverture |
+|---|---:|---:|
+| `revenue` | 19 | 100 % |
+| `assets` | 19 | 100 % |
+| `equity` | 19 | 100 % |
+| `net_income` | 18 | 94,7 % |
+| `roe` | 18 | 94,7 % |
+| `roa` | 18 | 94,7 % |
+| `net_margin` | 18 | 94,7 % |
+| `ebit` | 16 | 84,2 % |
+| `current_assets` | 16 | 84,2 % |
+| `current_liabilities` | 16 | 84,2 % |
+| `operating_margin` | 16 | 84,2 % |
+| `working_capital` | 15 | 78,9 % |
+| `retained_earnings` | 13 | 68,4 % |
+| `cash` | 12 | 63,2 % |
+| `depreciation_amortization` | 11 | 57,9 % |
+| `ebitda` | 10 | 52,6 % |
+| `ebitda_margin` | 10 | 52,6 % |
+| `liabilities` | 9 | 47,4 % |
+| `cash_flow` | 9 | 47,4 % |
+| `net_debt` | 5 | 26,3 % |
+
+La couverture compte les années distinctes. Une année peut avoir plusieurs documents.
+
+## 15. Tests manuels recommandés
+
+1. `Quel était le chiffre d'affaires de HPS en 2024 ?`
+2. `Donne le résultat net des quatre dernières années disponibles.`
+3. `Compare le chiffre d'affaires entre 2019 et 2025 avec variation et CAGR.`
+4. `Quelle était la marge nette de HPS en 2023 ?`
+5. `Quelles années manquent pour l'EBITDA entre 2007 et 2025 ?`
+6. `Donne le cours, la capitalisation, le PER et la date de récupération.`
+7. `Calcule l'EV/EBITDA avec la formule, les données et les sources.`
+8. `Le score Altman Z est-il disponible ? Explique les composants manquants.`
+9. `Que disent les rapports sur la stratégie RSE de HPS ?`
+10. `Quels risques de cybersécurité sont mentionnés et dans quelles pages ?`
+11. `Compare les chiffres 2024 et les risques opérationnels associés.`
+12. `Comment l'expansion internationale influence-t-elle le CA entre 2021 et 2025 ?`
+13. `Quel lien existe entre acquisitions, croissance externe et risques d'intégration ?`
+14. `Analyse comment le SaaS et les revenus récurrents influencent la rentabilité.`
+15. `Comment PowerCARD contribue-t-il à la croissance et quels risques sont cités ?`
+16. `Fais une courbe bleue du chiffre d'affaires entre 2019 et 2025.`
+17. `Fais des barres du ROE pour les trois dernières années.`
+18. `Pour le tableau précédent, utilise des barres rouge, bleu et vert.`
+19. `Crée un camembert de la dette nette si ce type est adapté aux données.`
+20. `Analyse l'impact de la croissance externe sur le CA entre 2021 et 2025 puis crée des barres violet, bleu, turquoise, gris et noir.`
+
+Vérifier pour chaque cas : exactitude, période, unité, outil, source, page, aperçu PDF,
+temps total et absence de causalité inventée.
+
+## 16. Limites connues
+
+- Certains KPI restent incomplets, surtout dette nette, cash-flow, liabilities et EBITDA.
+- Société mère, consolidé et part du groupe restent parfois ambigus.
+- Qwen3.5 9B peut varier dans une boucle ReAct.
+- Les règles multi-hop peuvent rater une formulation complexe inhabituelle.
+- Une corrélation temporelle ne prouve pas une causalité.
+- L'advanced retrieval peut dégrader des questions qualitatives générales.
+- Ollama distant reste une dépendance réseau et matérielle.
+- Le proxy GPT est une dépendance réseau externe et sa latence peut varier fortement.
+- Avec `REASONING_LLM_PROVIDER=openai`, les questions et le pack de preuves quittent
+  la machine ; l'interface ne doit donc plus annoncer « 100 % local » sans nuance.
+- La latence dépend des modèles, de la VRAM, des caches et du nombre de générations.
+- L'API n'offre pas encore de streaming de tokens.
+- L'upload PDF ne déclenche pas automatiquement ingestion et extraction.
+- Le scraping des nouveaux rapports n'est pas encore planifié automatiquement.
+- La source boursière externe peut changer son HTML ou ses valeurs.
+- L'application de développement n'a pas encore auth, permissions, rate limiting,
+  supervision et durcissement pour une exposition publique.
+- Les endpoints PDF doivent être protégés avant un déploiement multi-utilisateur.
+- Rapports Word/PDF, PPTX, Power BI et prévisions ne sont pas implémentés.
+
+## 17. Décisions et corrections importantes
+
+### Choix structurants
+
+- RAG plutôt que fine-tuning pour un corpus évolutif et traçable.
+- PostgreSQL plus Qdrant pour séparer structuré et vectoriel.
+- Extraction offline pour des réponses simples rapides et stables.
+- Dense plus sparse pour combiner sens et correspondance exacte.
+- Cross-encoder Jina pour corriger « bon passage, mauvais rang ».
+- Calculs en Python, jamais en génération libre.
+- Ollama distant pour réserver la RAM du Mac à l'application.
+- SmartRouter pour supprimer des générations superviseur inutiles.
+- Multi-hop borné, validé, parallèle puis synthétisé.
+- GPT-4o-mini pour le tool calling et la synthèse, avec outils financiers déterministes.
+- Fallback automatique du multi-hop vers Qwen si l'API OpenAI-compatible échoue.
+
+### Pipeline documentaire
+
+- Classification élargie pour les titres historiques.
+- Agrandissement de `ScrapingLog.status`.
+- Lots d'ingestion pour limiter la mémoire.
+- Garde-fous sur colonnes fusionnées et nombres anormaux.
+- `--no-ocr` après des crashes natifs.
+- Ingestion v2 table-aware à la place des tableaux aplatis.
+- Collection active fixée à `report_chunks_v2`.
+
+### KPI et calculs
+
+- `Total Passif` n'est plus assimilé aux dettes.
+- Citation et nombre sont comparés avant validation.
+- Détection de libellés collés comme `ACTIFCIRCULANT`.
+- Rejet des euros écrits comme MAD.
+- Actif immobilisé non assimilé au total actif.
+- Produits d'exploitation non assimilés à l'EBIT.
+- Capacité d'autofinancement non assimilée au cash-flow.
+- Contrôle du signe des pertes.
+- Plausibilité basée sur la magnitude pour les valeurs négatives réelles.
+- Coercition prudente des pages comme `p.30`.
+- Repli sur la page du chunk si la page LLM manque.
+- Correction du CA 2023 qui correspondait à un sous-ensemble récurrent.
+- Routage des KPI de bilan du terme le plus spécifique au plus général.
+- CAGR calculé avec le nombre réel d'années.
+- Séries demandées sur N ans limitées aux N années disponibles.
+
+### Agent, graphique et performance
+
+- Preflights sans LLM pour KPI, marché et graphiques déterministes.
+- Questions mixtes parallélisées lorsque les branches sont indépendantes.
+- Questions vagues arrêtées tôt avec demande de précision.
+- Plans multi-hop filtrés contre les concepts non demandés.
+- Causalité interdite sans preuve explicite.
+- Temps détaillés exposés pour le multi-hop.
+- Choix graphique détecté depuis la trace réelle des outils.
+- Une couleur par valeur est supportée.
+- Suivi type/couleur réutilisant la série précédente.
+- Graphique multi-hop créé après la collecte des preuves.
+- `OLLAMA_REMOTE_ONLY` empêche le repli silencieux sur le Mac.
+
+### Frontend
+
+- Correction du bouton Demander qui recevait un `MouseEvent`.
+- Chat maintenu monté pendant la navigation.
+- CSS Accueil et Documents isolés.
+- Suppression des largeurs résiduelles qui réduisaient l'Accueil.
+- Boutons Importer/Ajouter reliés au sélecteur.
+- Sources cliquables reliées à `EvidencePanel`.
+- Aperçu de la page exacte, zoom, navigation et PDF complet.
+- Lightbox des graphiques et thèmes clair/sombre cohérents.
+
+## 18. Roadmap
+
+### Priorité haute
+
+- [ ] Relancer et versionner le benchmark complet de 115 questions.
+- [ ] Comparer agent historique, SmartRouter et multi-hop sur plusieurs répétitions.
+- [ ] Étendre le benchmark qualitatif.
+- [ ] Compléter les KPI manquants par texte puis vision contrôlée.
+- [ ] Ajouter une queue pour ingestion/extraction après upload.
+- [ ] Planifier les nouveaux rapports officiels.
+- [ ] Ajouter auth, permissions, rate limiting et contrôle des PDF.
+
+### Produit et exploitation
+
+- [ ] Streaming et état progressif du workflow.
+- [ ] Observabilité et métriques par outil.
+- [ ] Tests frontend end-to-end desktop/mobile.
+- [ ] Containerisation backend/frontend.
+- [ ] Suppression contrôlée de la collection v1.
+- [ ] Génération Word/PDF.
+- [ ] Génération PowerPoint.
+- [ ] Intégration Power BI.
 
 ---
 
-## 8. Décisions techniques & bugs résolus
-
-**Choix structurants :**
-- **Django + DRF** (pas FastAPI/Streamlit) — pour un futur frontend React custom.
-- **PostgreSQL + Qdrant** (pas une seule base) — structuré vs vectoriel séparés.
-- **RAG plutôt que fine-tuning** — données évolutives (nouveaux rapports/an) + sources
-  traçables.
-- **Modèles locaux (Ollama)** — souveraineté des données (les rapports ne sortent pas).
-- **Retriever comme source des chiffres** — plus auditable qu'une table brute.
-- **Extraction KPI offline (Pydantic+LCEL)** — données propres construites une fois.
-
-**Bugs réels rencontrés & corrigés (utile pour le rapport de stage) :**
-1. Regex de classification trop stricte ("Annual Financial Report 2019" ignoré).
-2. Colonne `ScrapingLog.status` trop courte pour les messages d'erreur réseau.
-3. Crash mémoire sur gros batch d'ingestion → traitement par lots + processus neufs.
-4. Dépassement numérique (colonnes de tableau fusionnées) → garde-fou sur la longueur.
-5. Crash natif (segfault) de l'OCR sur certains PDF → option `--no-ocr`.
-6. "Total Passif" ≠ Liabilities (équation du bilan) → mapping corrigé.
-7. Tableaux aplatis en texte illisible → **ingestion v2 table-aware** (correction racine).
-8. Modèle 9B qui déforme les chiffres en synthèse → vérification citation↔valeur (code).
-9. `.env` écrasant le défaut de collection → bascule explicite vers v2.
-
----
-
-## 9. État actuel & limites connues
-
-### ✅ Fonctionnel
-- Scraping (52 docs), ingestion v2 (tableaux structurés + métadonnées), extraction KPI
-  propre, recherche hybride v2, retriever avancé (fusion+rerank+MMR), agent unique et
-  **multi-agent superviseur** (Financial + Document + Chart), **couche d'évaluation**
-  (benchmark QA + précision retrieval + answer accuracy), traçabilité complète.
-
-### 📊 Évaluation (benchmark : 58 questions quantitatives + 6 qualitatives)
-Précision retrieval (mode réaliste `--search-all --targeted`, k=5) :
-
-| | hybrid | advanced |
-|---|---|---|
-| Quantitatif — P@1 / P@3 / MRR | 68.2% / 97.7% / 0.822 | **81.0% / 100% / 0.894** |
-| Qualitatif — P@5 / MRR | 66.7% / 0.367 | 33.3% / 0.200 |
-
-→ Le retriever avancé **gagne nettement sur le chiffré** mais **dégrade le qualitatif**
-(query-fusion sur-fusionne des sujets présents chaque année). D'où le **routage du
-multi-agent** : advanced+ciblé pour l'Agent Financier, hybrid pour l'Agent Documentaire.
-*(Nuance : n=6 pour le qualitatif → peu fiable statistiquement. Le P@1 quantitatif a
-reculé de 87,3% à 81,0% après extension du benchmark de 44 à 58 questions — attendu,
-pas une régression : les 14 questions ajoutées portent sur les KPI de bilan
-[dettes/actifs/cash flow] qui étaient justement les plus durs à retrouver, d'où le
-travail de backfill ciblé ci-dessous.)*
-
-Answer accuracy (multi-agent, échantillon de 15 questions couvrant les KPI de bilan
-fraîchement backfillés) : **15/15 = 100%**.
-
-### ⚠️ Limites honnêtes
-- **Qualité des KPI de bilan — largement corrigée** : l'évaluation avait révélé que
-  `actifs` / `dettes` / `capitaux propres` étaient largement corrompus (confusion
-  "Total Passif" = total actif, valeurs aberrantes). Deux passages de correction :
-  (1) `clean_kpis.py` durci — détection de libellés partiels ("actif circulant",
-  "passif circulant", "actif immobilisé") même collés sans espace, vérification
-  citation↔valeur, bande de plausibilité sur la magnitude — puis (2) ré-extraction
-  CIBLÉE indicateur par indicateur (`backfill_metric.py`, §5.3) plutôt qu'en bloc,
-  avec des garde-fous anti-piège écrits au fur et à mesure des erreurs trouvées
-  (bugs #15-22 ci-dessus). Couverture (sur 19 rapports annuels FR) : `liabilities`
-  1→8/19, `assets` 2→4/19, `cash_flow` 2→4/19, `equity` 12→17/19, `revenue`
-  11→16/19, `ebit` 5→10/19. Les années encore manquantes ont été laissées vides
-  intentionnellement (aucune valeur certaine trouvée) plutôt que remplies par
-  approximation.
-- **EV/EBITDA et score Altman Z toujours indisponibles** : `liabilities` couvre la
-  dette financière brute, mais ces deux calculs ont besoin en plus de la trésorerie,
-  du fonds de roulement (actif circulant − passif circulant) et des réserves —
-  aucun des trois n'est encore un indicateur extrait.
-- **Fiabilité de l'agent (LLM 9B)** : les outils sont déterministes et corrects, mais
-  l'agent qwen 9B **choisit parfois le mauvais outil ou la mauvaise ligne** et **varie
-  d'un run à l'autre** (ex. un même appel d'extraction peut renvoyer une valeur à un
-  passage et "incertain" au suivant — observé plusieurs fois pendant le backfill).
-  Contre-mesure : `compare_metric_tool`, qui verrouille le chemin multi-années en
-  code plutôt que de laisser l'agent recomposer le raisonnement.
-- **Nuance société-mère / consolidé** : parfois ambiguë ("résultat net part du groupe"
-  vs "résultat net consolidé total").
-- **Lecture des diagrammes** : chiffres écrits capturés, sémantique visuelle pure non
-  → modèle vision prévu.
-
-### 🐛 Bugs corrigés pendant l'évaluation (utile pour le rapport)
-10. `financial_series_tool` cherchait dans les passages narratifs → **recherche ciblée**
-    sur les sections d'états financiers.
-11. Appel d'extraction sans `num_ctx` → contexte des tableaux tronqué, LLM sortant `{"`
-    vide → **`num_ctx=8192` + passages plafonnés**.
-12. JSON du LLM enrobé de ```` ```json ```` non nettoyé → chiffres corrects silencieusement
-    jetés → **strip des balises markdown** (mirroir de `retrieval._paraphrase`).
-13. `calculator_tool` CAGR faux sur 2 valeurs (déduisait les périodes de `len-1`=1) →
-    **paramètre explicite `periods`** (nombre d'années).
-14. `clean_kpis` (nettoyage automatique des KPI) : le résultat net 2025
-    (105 777 740 MAD, correctement extrait) était marqué `reliable=False` par un
-    ancien passage de nettoyage, avec une bande de tolérance plus étroite que
-    l'actuelle — jamais rejoué après l'élargissement des seuils. Repéré en
-    comparant le P/E recalculé (58,83) au P/E de la source boursière (41,88) :
-    l'écart venait de ce flag obsolète, pas d'une erreur de calcul. Revérifié
-    (croissance 2024→2025 = 40,5%, cohérente avec le rapport et avec le résultat
-    net externe) puis réactivé manuellement.
-
-### 🐛 Bugs trouvés pendant le backfill ciblé des KPI de bilan (`backfill_metric.py`)
-Chaque bug ci-dessous a été trouvé en lisant individuellement la citation de
-CHAQUE valeur candidate avant de l'écrire — pas en faisant confiance au fait
-que l'extraction "avait l'air plausible" :
-
-15. Libellés de tableau collés sans espace (`"ACTIFCIRCULANT"` au lieu de
-    `"actif circulant"`) — passaient au travers du filtre `clean_kpis`, qui
-    cherchait la version avec espace. **Corrigé dans `clean_kpis.py` aussi**,
-    pas seulement dans le nouveau script (le trou existait dans le filet de
-    sécurité général).
-16. Une valeur "actifs" citait littéralement *"5.149.828 **euros**"*, écrite
-    telle quelle en MAD sans conversion (~5,1 Md MAD, invraisemblable) →
-    garde-fou devise ajouté (`_CURRENCY_TRAP`).
-17. `"Actif Immobilisé"` (immobilisations seules) et `"Produits d'Exploitation"`
-    (chiffre d'affaires + autres produits, PAS le résultat) confondus
-    respectivement avec le total des actifs et l'EBIT — deux ans où l'EBIT
-    "extrait" valait 10× l'ordre de grandeur historique.
-18. `"Capacité d'autofinancement"` et `"Fonds de roulement"` — deux notions
-    comptables réelles mais différentes du flux de trésorerie d'exploitation
-    — confondues avec `cash_flow`.
-19. Une citation disait explicitement *"une **perte** nette consolidée de
-    KMAD 47 527"* mais le modèle renvoyait la valeur en **positif** (signe
-    perdu) → rejeté plutôt que corrigé automatiquement (mieux vaut une année
-    manquante qu'un bénéfice qui était en réalité une perte).
-20. Bande de plausibilité de `clean_kpis` comparée sur la valeur signée, pas
-    sa magnitude — un EBIT négatif légitime (perte d'exploitation réelle de
-    -13,3M en 2011) aurait été rejeté à tort → comparaison sur `abs(valeur)`.
-21. Le modèle renvoie parfois `"page": "p.30"` (texte) au lieu de `30`
-    (entier) — aurait fait échouer l'écriture dans le champ entier de la base
-    → coercition sécurisée avant écriture.
-22. Le pipeline d'extraction original (`extract_kpi.py`) n'avait aucun repli
-    quand le LLM omettait le numéro de page : une valeur par ailleurs
-    correcte et sourcée était rejetée pour "preuve incomplète" à cause de
-    cette seule métadonnée manquante → repli sur la page du chunk source
-    (même logique que `financial_series_tool`).
-
-### 🐛 Bugs trouvés pendant l'extension EV/EBITDA + Z-score et la construction de l'Accueil
-23. **CA 2023 faux depuis le début du projet** (808,6 M au lieu de 1,19 Md) :
-    la citation extraite disait littéralement *"of which regular revenue &
-    recurring revenue"* — un **sous-ensemble** du CA total, jamais le total.
-    Distordait silencieusement la marge nette 2023 (12,36% affiché → vraie
-    valeur 8,39%) et toute comparaison year-over-year touchant 2023.
-    Corrigé + règle générale ajoutée dans `clean_kpis.py` (`ofwhich`/`dont`
-    sur les lignes `revenue`) et dans `backfill_metric.py`.
-24. **Bug de routage `_METRIC_KEYWORDS`** (répétition du bug historique) :
-    les nouveaux indicateurs `cash`, `working_capital`, `current_assets`,
-    `retained_earnings`, `net_debt` n'étaient dans aucune liste de mots-clés
-    de routage, donc "trésorerie disponible en 2022" ou "fonds de roulement"
-    tombaient dans la mauvaise branche. Aussi, "actif circulant" et "passif
-    circulant" devaient précéder "actif"/"passif" dans la liste (règle
-    substring-first déjà documentée). Corrigé.
-25. **ROE 2024 renvoyait un texte d'intention au lieu d'un chiffre**
-    (reproductible 3/3) : l'agent expliquait la formule du ROE en prose au
-    lieu d'appeler l'outil. Prompt renforcé : interdiction explicite
-    d'expliquer une formule de ratio, appel direct à `financial_series_tool`
-    qui renvoie le ratio déjà calculé.
-26. **"Produits d'Exploitation" confondu avec "Résultat d'Exploitation"**
-    pour EBIT : 728M et 1,19Md cités comme EBIT alors que l'historique
-    tourne à 30-150M → rejet dans `backfill_metric.py`.
-27. **Régression React `submit()`** : le bouton "Demander" passait l'événement
-    de clic comme premier argument à la fonction, qui tentait `.trim()` sur un
-    `MouseEvent`. Cassait toute soumission de question, y compris depuis le
-    Chat. Trouvé en testant l'app dans un vrai navigateur (Playwright), pas
-    en lisant le code.
-28. **`ChatPage` démonté à la navigation** : passer de Chat à Documents
-    pendant qu'une réponse générait détruisait l'état du composant, la
-    réponse arrivait à un composant inexistant et était silencieusement
-    perdue. Corrigé : les deux pages restent montées en permanence, seul
-    `display` change (`none`/`contents`).
-29. **Cache Docker/Ollama saturant la mémoire du Mac** (24 Go) — cause racine
-    de nombreuses tâches tuées par le système au fil de la session. Résolu
-    par l'architecture distribuée (§5.9) : Ollama tourne sur un desktop
-    dédié via `OLLAMA_BASE_URL`, plus aucune contention mémoire côté Mac.
-
-### 🐛 Bugs trouvés en construisant la page d'accueil
-30. **`.home-page { max-width: 1240px }` résiduel** de l'ancien design encore
-    présent dans `App.css` après le redesign : contraignait le contenu à
-    ~1170px même sur un écran ultra-large de 2560px, laissant ~1000px de
-    vide à droite. Trouvé en mesurant la chaîne DOM avec Playwright (pas
-    à l'œil). Ancien bloc CSS entièrement supprimé, tout le style Home
-    isolé dans `HomePage.css` scopé sous `.home-page`.
-31. **Balise `[[CHART_CHOICE_NEEDED]]` jamais émise de façon fiable** par
-    qwen3.5:9b (0/3 essais) malgré l'instruction explicite dans le prompt —
-    faiblesse connue des petits modèles pour du texte littéral. Remplacée
-    par une détection **côté code** basée sur les vrais appels d'outils
-    (`views.py::ask_api` : chart demandé + aucun `chart_tool` appelé =
-    afficher le sélecteur).
-
----
-
-## 10. Roadmap
-
-**P1 — exigé par le sujet :**
-- [x] Benchmark d'évaluation (Q&A ground-truth : accuracy + retrieval precision + MRR)
-      → commandes `build_benchmark`, `evaluate`, `evaluate_answers`
-- [x] **Nettoyer / ré-extraire les KPI de bilan** (`clean_kpis.py` durci +
-      `backfill_metric.py` indicateur par indicateur — cf. bugs #15-22).
-      Couverture largement améliorée, pas totale (années sans valeur certaine
-      laissées vides intentionnellement).
-- [x] Interface de chat (frontend React — sources, preview PDF, conversations)
-- [x] **Page d'accueil** (`HomePage.jsx`) — dashboard KPI+marché+sources,
-      thème clair/sombre, Inter local, palette rouge/orange/jaune stricte (§5.11)
-- [x] **Mise à jour automatique du scraping boursier** (launchd, horaire, §5.10)
-- [x] Documentation technique (ce README + artifact d'architecture)
-- [x] **EV/EBITDA disponible** (§5.8) — via extraction ciblée de `cash`,
-      `current_assets`, `current_liabilities` + calculs `net_debt` et
-      `working_capital`. **Z-score toujours partiel** : `retained_earnings`
-      isolé dans seulement 2 rapports, aucune année ne réunit encore les 7
-      composants requis — l'outil dit précisément quoi manque plutôt qu'approximer.
-
-**P2 — multi-agent (en cours) :**
-- [x] Orchestrateur superviseur (LangGraph, specialists-as-tools) + Financial Agent +
-      Document Agent + Chart → commande `ask_multi`
-- [x] Outil composite `compare_metric_tool` (verrouille le chemin multi-années fiable)
-- [x] Donnée de marché boursière (`market_data_tool`, scraping stockanalysis.com) —
-      P/E, capitalisation, beta, dividende (§5.6)
-- [x] **`valuation_tool` (EV/EBITDA + Z-score)** (§5.8)
-- [x] **Architecture distribuée** — Ollama sur machine dédiée via `OLLAMA_BASE_URL` (§5.9)
-- [x] **Graphiques interactifs** — sélecteur type+couleur, 5 types, lightbox (§5.11)
-- [ ] Comparer answer accuracy agent unique vs multi-agent sur benchmark nettoyé
-- [x] MMR + re-ranking dans le retriever (`search_advanced`)
-- [ ] Vision Agent (qwen2.5vl pour les diagrammes)
-- [x] Mémoire de conversation (multi-tours, `Conversation`/`AgentInteraction`)
-
-**P3 — vision produit :**
-- [ ] Génération de rapports (Word/PDF) — Report Agent
-- [ ] Génération de présentations (PPTX) — Presentation Agent
-- [ ] Intégration Power BI
-- [ ] Frontend React complet
-
-**Optimisations :**
-- [ ] Re-ranking (cross-encoder), cohérence temporelle des KPI, containerisation Django,
-  observabilité (LangSmith), streaming des réponses, nettoyage collection v1.
-
----
-
-*Projet développé en local sur Mac M4 Pro (Metal/MPS). Tous les traitements IA sont
-exécutés sans dépendance cloud.*
+Le stockage, Django, PostgreSQL, Qdrant, parsing, reranking et frontend restent
+auto-hébergés ; les modèles Ollama tournent sur un PC distant via Tailscale. Le mode
+actuel utilise une API OpenAI-compatible pour le raisonnement et la synthèse. Pour un
+fonctionnement entièrement local, définir `REASONING_LLM_PROVIDER=ollama` et
+`AGENT_LLM_PROVIDER=ollama`.

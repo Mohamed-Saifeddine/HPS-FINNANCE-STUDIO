@@ -13,6 +13,7 @@ import json
 import os
 import re
 import statistics
+import unicodedata
 import uuid
 from pathlib import Path
 
@@ -29,14 +30,29 @@ from django.utils import timezone
 
 from documents.models import FinancialMetric, MarketData
 from documents.services.agent.kpi_extraction import quote_confirms_value
+from documents.services.agent.prompt_registry import render_prompt
 from documents.services.market_data import fetch_market_snapshot
+from documents.services.ollama_config import get_ollama_base_url
 from documents.services.retrieval import HybridRetriever
 
 _retriever = HybridRetriever()
 
+
+class FinancialSeriesResult(list):
+    """Financial series plus retrieval candidates that were not validated.
+
+    The list subclass preserves the existing public contract while allowing the
+    evidence workflow to retain useful report/page references after a failed
+    exact-figure extraction.
+    """
+
+    def __init__(self, values=(), *, candidate_sources=None):
+        super().__init__(values)
+        self.candidate_sources = list(candidate_sources or [])
+
 CHARTS_DIR = Path(settings.BASE_DIR).parent / "data" / "charts"
 
-OLLAMA_BASE_URL = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434")
+OLLAMA_BASE_URL = get_ollama_base_url()
 OLLAMA_CHAT_URL = f"{OLLAMA_BASE_URL}/api/chat"
 EXTRACTION_MODEL = "qwen3.5:9b"
 
@@ -220,6 +236,7 @@ _METRIC_KEYWORDS = [
     ("marge d'ebitda", "ebitda_margin"), ("marge ebitda", "ebitda_margin"),
     ("marge nette", "net_margin"), ("marge bénéficiaire nette", "net_margin"),
     ("marge d'exploitation", "operating_margin"), ("marge opérationnelle", "operating_margin"),
+    ("operating margin", "operating_margin"), ("operating profitability", "operating_margin"),
     # --- new balance-sheet sub-metrics: must precede the broader metrics whose
     # keywords they're a substring of ("actif circulant" contains "actif",
     # "passif circulant" contains "passif") — same substring-shadowing rule as
@@ -260,6 +277,26 @@ _METRIC_KEYWORDS = [
 def _canonical_metric(description):
     # Normalise the various apostrophe glyphs so "d'affaires" matches "d'affaires".
     d = (description or "").lower().replace("’", "'").replace("`", "'")
+    folded = "".join(
+        character
+        for character in unicodedata.normalize("NFKD", d)
+        if not unicodedata.combining(character)
+    )
+    compact = re.sub(r"[^a-z0-9]", "", folded)
+    # Accept the canonical identifiers exposed by diagnostics and API clients
+    # (for example ``operating_margin``), not only their natural-language labels.
+    identifier = re.sub(r"[^a-z0-9]+", "_", folded).strip("_")
+    canonical_names = {key for _, key in _METRIC_KEYWORDS}
+    if identifier in canonical_names:
+        return identifier
+    # Users frequently omit the final "s" or make a small typo in "affaires".
+    # They also concatenate the expression ("chiffredaffaires"). Keep this
+    # tolerance on the concept itself instead of hard-coding complete prompts.
+    if (
+        re.search(r"\bchiffres?\s+d\s*'?\s*affair\w*", d)
+        or re.search(r"chiffres?d?affair\w*", compact)
+    ):
+        return "revenue"
     for keyword, key in _METRIC_KEYWORDS:
         if keyword in d:
             return key
@@ -298,16 +335,78 @@ def kpi_lookup(metric_canonical, years):
         results.append({
             "year": year,
             "value": float(chosen.value),
+            "unit": chosen.unit or ("percent" if metric_canonical in _RATIO_METRICS else "MAD"),
+            "currency": None if metric_canonical in _RATIO_METRICS else "MAD",
+            "scope": chosen.scope,
             "source": _source_label(chosen.document.document_type, chosen.year),
             "document_id": chosen.document_id,
+            "document_type": chosen.document.document_type,
+            "publication_year": chosen.document.year,
             "page": chosen.page_reference,
             "section": chosen.section or None,
             "quote": chosen.source_text or "",
+            "extraction_method": chosen.extraction_method,
             # Real signal, not a fabricated score: this row only exists here
             # because it passed extract_kpi's plausibility check AND
             # clean_kpis' Total-Passif/temporal-outlier checks.
             "verified": True,
         })
+    return results
+
+
+def _deterministic_table_lookup(metric_canonical, years):
+    """Recover missing KPI values directly from indexed financial tables.
+
+    The cleaned ``FinancialMetric`` table remains the preferred fast path. When
+    a row is absent there, inspect the annual report for the exercise and its
+    following vintage: annual reports commonly repeat the prior exercise in a
+    comparative column. This parser is deterministic and preserves the exact
+    table row, page and document; the narrow LLM extractor remains a last resort.
+    """
+    # Lazy import avoids coupling the basic tools module to the report-vintage
+    # workflow at import time. report_comparison does not import this module.
+    from documents.services.agent.report_comparison import (
+        _annual_document,
+        _table_chunks,
+        extract_comparative_values,
+    )
+
+    results = []
+    chunks_by_document = {}
+    for year in sorted(set(years)):
+        for report_year in (year, year + 1):
+            document = _annual_document(report_year)
+            if document is None:
+                continue
+            if document.id not in chunks_by_document:
+                chunks_by_document[document.id] = _table_chunks(document.id)
+            extracted = extract_comparative_values(
+                chunks_by_document[document.id],
+                year,
+                {metric_canonical},
+            ).get(metric_canonical)
+            if extracted is None:
+                continue
+            is_ratio = metric_canonical in _RATIO_METRICS
+            results.append({
+                "year": year,
+                "value": extracted.value,
+                "unit": "percent" if is_ratio else "MAD",
+                "currency": None if is_ratio else "MAD",
+                "scope": "unknown",
+                "source": _source_label(document.document_type, document.year),
+                "document_id": document.id,
+                "document_type": document.document_type,
+                "publication_year": document.year,
+                "page": extracted.page,
+                "section": None,
+                "quote": extracted.quote,
+                "extraction_method": extracted.source_mode,
+                "verified": True,
+                "source_mode": extracted.source_mode,
+                "basis": extracted.basis,
+            })
+            break
     return results
 
 
@@ -328,7 +427,8 @@ def financial_series_tool(metric_description, years):
     Returns [{year, value, source, page, quote}] (years with no reliable value omitted).
     """
     # Fast path: serve whatever the cleaned KPI table already holds (instant, no LLM).
-    series = []
+    series = FinancialSeriesResult()
+    candidate_sources = []
     remaining = list(years)
     metric_key = _canonical_metric(metric_description)
     if metric_key:
@@ -337,44 +437,102 @@ def financial_series_tool(metric_description, years):
         found = {h["year"] for h in db_hits}
         remaining = [y for y in years if y not in found]
 
-    # Slow fallback: live LLM extraction, only for years still missing from the table.
+        # The normalized KPI table is intentionally conservative and can miss
+        # a valid row that is nevertheless present in an indexed statement.
+        # Reuse the report-comparison table parser before asking an LLM to infer
+        # a value from free-form retrieval chunks.
+        if remaining:
+            table_hits = _deterministic_table_lookup(metric_key, remaining)
+            series.extend(table_hits)
+            found.update(hit["year"] for hit in table_hits)
+            remaining = [year for year in remaining if year not in found]
+
+    # Retrieval fallback, only for years still missing from the validated table.
+    # Include the following report vintage: annual reports commonly repeat the
+    # prior exercise in a comparative column (report 2025 -> exercise 2024).
     for year in remaining:
         # Target the financial-statement sections (income statement / balance sheet /
         # cash flow / key figures): the benchmark showed plain search surfaces
         # narrative prose instead of the statement holding the figure, which starved
         # the extractor and returned an empty series. Fall back to an untargeted
         # search if a report has no section-typed chunks for that year.
-        chunks = _retriever.search(query=f"{metric_description} {year}", top_k=10,
-                                   years=[year], section_types=_FINANCIAL_SECTIONS)
+        report_years = [year, year + 1]
+        chunks = _retriever.search(query=f"{metric_description} exercice {year}", top_k=10,
+                                   years=report_years, section_types=_FINANCIAL_SECTIONS)
         if not chunks:
-            chunks = _retriever.search(query=f"{metric_description} {year}", top_k=10, years=[year])
+            chunks = _retriever.search(
+                query=f"{metric_description} exercice {year}",
+                top_k=10,
+                years=report_years,
+            )
         if not chunks:
             continue
+        # Preserve the strongest references if the narrow extractor cannot
+        # validate a figure. Downstream code may display these candidates, but
+        # must never use them as confirmed financial facts.
+        year_candidates = [
+            {
+                "year": year,
+                "source": _source_label(chunk["document_type"], chunk["year"]),
+                "document_id": chunk["document_id"],
+                "document_type": chunk["document_type"],
+                "publication_year": chunk["year"],
+                "page": chunk["page_number"],
+                "section": chunk.get("section") or None,
+                "text": (chunk.get("content_text") or "")[:1500],
+                "rank": rank,
+                "verified": False,
+                "evidence_status": "candidate",
+                "candidate_for": metric_key or metric_description,
+                "candidate_year": year,
+                "candidate_reason": "retrieved_but_figure_not_validated",
+            }
+            for rank, chunk in enumerate(chunks[:3], start=1)
+        ]
         # Cap each passage: a full financial table can be thousands of chars, and 10
         # of them overflow the extractor's context window, truncating it into garbage.
         context = "\n---\n".join(
-            f"[{_source_label(c['document_type'], c['year'])}, p.{c['page_number']}] {c['content_text'][:1200]}"
-            for c in chunks
+            f"[SOURCE {index} | {_source_label(c['document_type'], c['year'])}, "
+            f"p.{c['page_number']}] {c['content_text'][:1200]}"
+            for index, c in enumerate(chunks, start=1)
         )
         extracted = _extract_figure(metric_description, year, context)
         if extracted is None:
+            candidate_sources.extend(year_candidates)
             continue
-        top = chunks[0]
+        source_index = extracted.get("source_index", 1) - 1
+        if not 0 <= source_index < len(chunks):
+            candidate_sources.extend(year_candidates)
+            continue
+        source_chunk = chunks[source_index]
+        quote = extracted.get("quote", "")
+        normalized_quote = " ".join(quote.lower().split())
+        normalized_chunk = " ".join((source_chunk.get("content_text") or "").lower().split())
+        if not normalized_quote or normalized_quote not in normalized_chunk:
+            candidate_sources.extend(year_candidates)
+            continue
         series.append({
             "year": year,
             "value": extracted["value"],
-            "source": _source_label(top["document_type"], top["year"]),
-            "document_id": top["document_id"],
-            "page": extracted.get("page") or top["page_number"],
-            "section": top.get("section") or None,
-            "quote": extracted.get("quote", ""),
+            "unit": "percent" if metric_key in _RATIO_METRICS else "MAD",
+            "currency": None if metric_key in _RATIO_METRICS else "MAD",
+            "scope": source_chunk.get("scope") or "unknown",
+            "source": _source_label(source_chunk["document_type"], source_chunk["year"]),
+            "document_id": source_chunk["document_id"],
+            "document_type": source_chunk["document_type"],
+            "publication_year": source_chunk["year"],
+            "page": source_chunk["page_number"],
+            "section": source_chunk.get("section") or None,
+            "quote": quote,
             # _extract_figure() already rejected any candidate whose reported
             # value doesn't literally appear in its own quote — real check, not cosmetic.
             "verified": True,
+            "source_mode": "hybrid_retrieval",
         })
     # DB hits + fallback hits may be interleaved; keep the series chronological so
     # compare_metric_tool reads series[0] as earliest and series[-1] as latest.
     series.sort(key=lambda d: d["year"])
+    series.candidate_sources = candidate_sources
     return series
 
 
@@ -427,21 +585,20 @@ def compare_metric_tool(metric_description, years):
 
 def _extract_figure(metric_description, year, context):
     """Ask the LLM for a single figure from focused context; return None if unsure."""
-    prompt = (
-        f"Voici des extraits du rapport financier HPS de l'année {year} :\n\n{context}\n\n"
-        f"Trouve la valeur de '{metric_description}' pour l'exercice {year}.\n"
-        f"Règles STRICTES :\n"
-        f"- La 'quote' doit être une phrase EXACTE des extraits qui contient littéralement ce nombre.\n"
-        f"- Ce doit être bien '{metric_description}' — PAS un autre indicateur (pas le résultat net, "
-        f"pas une marge, pas un chiffre par action).\n"
-        f"- Si '{metric_description}' concerne une DETTE : ne prends JAMAIS une ligne \"Réserves\", "
-        f"\"Réserves consolidées\", \"Capitaux propres\" ou \"Total Passif\" — ce sont des postes de "
-        f"capitaux propres ou le total du bilan, pas des dettes. Il faut une ligne contenant "
-        f"explicitement \"dette\"/\"emprunt\".\n"
-        f"- Si tu n'es pas certain que la valeur corresponde exactement, mets value à null.\n"
-        f"Réponds UNIQUEMENT en JSON : "
-        f'{{"value": nombre_entier_ou_null, "quote": "phrase exacte contenant ce nombre", "page": numero_ou_null}}. '
-        f"La valeur est en MAD, en chiffres entiers sans espaces."
+    metric_key = _canonical_metric(metric_description)
+    is_ratio = metric_key in _RATIO_METRICS
+    expected_unit = "pourcentage (%)" if is_ratio else "MAD"
+    prompt = render_prompt(
+        "figure_extraction",
+        YEAR=year,
+        CONTEXT=context,
+        METRIC_DESCRIPTION=metric_description,
+        EXPECTED_UNIT=expected_unit,
+        VALUE_INSTRUCTION=(
+            "La valeur est exprimée en points de pourcentage, par exemple 9.7 pour 9,7 %."
+            if is_ratio
+            else "La valeur est en MAD, en chiffres entiers sans espaces."
+        ),
     )
     try:
         resp = requests.post(OLLAMA_CHAT_URL, json={
@@ -470,17 +627,28 @@ def _extract_figure(metric_description, year, context):
         value = float(value)
     except (TypeError, ValueError):
         return None
-    # Reuse the absolute-metric plausibility band as a sanity guard.
-    if not (_ABSOLUTE_MIN <= abs(value) <= _ABSOLUTE_MAX):
+    if is_ratio:
+        if not (-1000 <= value <= 1000):
+            return None
+    elif not (_ABSOLUTE_MIN <= abs(value) <= _ABSOLUTE_MAX):
         return None
     # Deterministic self-consistency check: the reported value must actually
     # appear in the quote (accepts both the raw figure and the "246.6 MMAD"
     # key-figures-table spelling — see kpi_extraction.py::quote_confirms_value
     # for the real EBITDA case that motivated the second form). Rejects cases
     # where the model invents a number inconsistent with its own citation.
-    if not quote_confirms_value(value, data.get("quote", "")):
+    quote = data.get("quote", "")
+    if is_ratio:
+        number_tokens = re.findall(r"-?\d+(?:[.,]\d+)?", quote.replace(" ", ""))
+        if not any(abs(float(token.replace(",", ".")) - value) <= 0.01 for token in number_tokens):
+            return None
+    elif not quote_confirms_value(value, quote):
         return None
-    return {"value": value, "quote": data.get("quote", ""), "page": data.get("page")}
+    try:
+        source_index = int(data.get("source_index"))
+    except (TypeError, ValueError):
+        return None
+    return {"value": value, "quote": quote, "source_index": source_index}
 
 
 # --------------------------------------------------------------------------- #
@@ -693,6 +861,69 @@ def chart_tool(chart_type, labels, values, title="", ylabel="", color=None, colo
     return {"path": f"/api/chart-image/{filename}"}
 
 
+def comparative_chart_tool(chart_type, series, title="", colors=None):
+    """Render several comparable KPI series on one shared time axis."""
+    if chart_type not in {"line", "bar"}:
+        return {"error": "un graphique multi-KPI accepte line ou bar"}
+    if not series or len(series) < 2:
+        return {"error": "au moins deux séries sont requises"}
+    labels = series[0].get("labels") or []
+    if not labels or any((item.get("labels") or []) != labels for item in series):
+        return {"error": "les séries doivent couvrir les mêmes périodes"}
+    if any(len(item.get("values") or []) != len(labels) for item in series):
+        return {"error": "chaque série doit contenir une valeur par période"}
+
+    requested = [_resolve_color(color) for color in (colors or [])]
+    palette = requested or _PALETTE
+    CHARTS_DIR.mkdir(parents=True, exist_ok=True)
+    fig, ax = plt.subplots(figsize=(9.2, 5.2), facecolor="#ffffff")
+    ax.set_facecolor("#ffffff")
+    x = list(range(len(labels)))
+    if chart_type == "line":
+        for index, item in enumerate(series):
+            ax.plot(
+                x,
+                [float(value) for value in item["values"]],
+                marker="o",
+                linewidth=2.4,
+                markersize=5.5,
+                color=palette[index % len(palette)],
+                label=item.get("label") or item.get("metric"),
+            )
+    else:
+        width = 0.72 / len(series)
+        start = -0.36 + width / 2
+        for index, item in enumerate(series):
+            positions = [value + start + index * width for value in x]
+            ax.bar(
+                positions,
+                [float(value) for value in item["values"]],
+                width=width,
+                color=palette[index % len(palette)],
+                label=item.get("label") or item.get("metric"),
+            )
+    ax.set_xticks(x, labels)
+    ax.set_title(title or "Comparaison des indicateurs", fontsize=14, fontweight="bold")
+    ax.grid(axis="y", color="#d9dde3", alpha=0.65)
+    ax.legend(frameon=False)
+    ax.tick_params(labelsize=10.5)
+    for spine in ax.spines.values():
+        spine.set_color("#8b8f99")
+    max_value = max(
+        (abs(float(value)) for item in series for value in item["values"]),
+        default=0,
+    )
+    if max_value >= 1_000_000_000:
+        ax.yaxis.set_major_formatter(FuncFormatter(lambda value, _pos: f"{value / 1_000_000_000:.1f} Md"))
+    elif max_value >= 1_000_000:
+        ax.yaxis.set_major_formatter(FuncFormatter(lambda value, _pos: f"{value / 1_000_000:.0f} M"))
+    fig.tight_layout()
+    filename = f"chart_{uuid.uuid4().hex[:8]}.png"
+    fig.savefig(CHARTS_DIR / filename, dpi=130, facecolor="#ffffff", bbox_inches="tight")
+    plt.close(fig)
+    return {"path": f"/api/chart-image/{filename}"}
+
+
 # --------------------------------------------------------------------------- #
 # 5. market_data_tool — live market snapshot (price, market cap, P/E, beta...)
 # --------------------------------------------------------------------------- #
@@ -757,6 +988,7 @@ def market_data_tool(force_refresh: bool = False) -> dict:
         "week52_low": float(snapshot.week52_low) if snapshot.week52_low is not None else None,
         "week52_high": float(snapshot.week52_high) if snapshot.week52_high is not None else None,
         "source": "stockanalysis.com",
+        "source_url": snapshot.source_url,
         "scraped_at": snapshot.scraped_at.isoformat(),
     }
 

@@ -2,9 +2,7 @@
   height: 100%;
   min-width: 0;
   overflow: auto;
-  background:
-    radial-gradient(circle at 30% 6%, rgba(255, 82, 24, 0.04), transparent 34%),
-    var(--bg);
+  background: var(--bg);
   color: var(--ink);
 }
 
@@ -34,7 +32,7 @@
   width: 56px;
   height: 4px;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--hps), #ff6a00);
+  background: var(--accent-gradient);
   margin-bottom: 18px;
 }
 
@@ -54,7 +52,8 @@
 
 .top-controls {
   display: grid;
-  grid-template-columns: 260px minmax(290px, 1fr);
+  grid-template-columns: 260px;
+  justify-content: end;
   gap: 14px;
 }
 
@@ -94,21 +93,21 @@
 }
 
 .theme-glyph {
-  color: #f97316;
-  border: 1px solid rgba(249, 115, 22, 0.22);
-  background: rgba(249, 115, 22, 0.08);
+  color: var(--hps);
+  border: 1px solid rgba(112, 71, 235, 0.24);
+  background: var(--hps-wash);
   font-size: 20px;
 }
 
 :root[data-theme="dark"] .theme-glyph {
-  color: #f4f4f5;
-  border-color: rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.04);
+  color: #b8a7ff;
+  border-color: rgba(146, 116, 255, 0.28);
+  background: rgba(139, 104, 255, 0.14);
 }
 
 .agent-pill {
   color: #fff;
-  background: linear-gradient(135deg, #ff2d36, #ff7a00);
+  background: var(--accent-gradient);
   font-size: 13px;
   font-weight: 900;
 }
@@ -155,7 +154,7 @@
 
 .market-sparkline polyline {
   fill: none;
-  stroke: #f04444;
+  stroke: var(--hps);
   stroke-width: 3.1;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -168,22 +167,22 @@
 }
 
 .market-change strong {
-  color: #f04444;
+  color: var(--hps);
 }
 
 .dash-question {
-  border: 1.5px solid rgba(255, 91, 28, 0.35);
+  border: 1.5px solid rgba(112, 71, 235, 0.34);
   background: var(--card);
   border-radius: 13px;
   min-height: 142px;
   padding: 26px 26px 22px;
   margin-bottom: 30px;
-  box-shadow: 0 0 0 4px rgba(255, 91, 28, 0.04), var(--shadow-sm);
+  box-shadow: 0 0 0 4px rgba(112, 71, 235, 0.04), var(--shadow-sm);
 }
 
 :root[data-theme="dark"] .dash-question {
-  border-color: rgba(200, 16, 46, 0.52);
-  box-shadow: 0 0 0 1px rgba(255, 91, 28, 0.08), var(--shadow-sm);
+  border-color: rgba(146, 116, 255, 0.5);
+  box-shadow: 0 0 0 1px rgba(139, 104, 255, 0.08), var(--shadow-sm);
 }
 
 .dash-question textarea {
@@ -223,6 +222,8 @@
   font-weight: 850;
 }
 
+.dash-question-actions button { margin-left: auto; }
+
 .dash-question-actions button {
   height: 46px;
   display: inline-flex;
@@ -232,12 +233,12 @@
   border-radius: 9px;
   padding: 0 24px;
   color: #fff;
-  background: linear-gradient(90deg, #cf1f23, #ff7900);
+  background: var(--accent-gradient);
   font: inherit;
   font-size: 15px;
   font-weight: 900;
   cursor: pointer;
-  box-shadow: 0 9px 18px rgba(255, 91, 28, 0.22);
+  box-shadow: 0 9px 18px rgba(112, 71, 235, 0.22);
 }
 
 .suggestion-grid {
@@ -266,7 +267,7 @@
 
 .suggestion-card:hover {
   transform: translateY(-1px);
-  border-color: rgba(255, 91, 28, 0.38);
+  border-color: rgba(112, 71, 235, 0.38);
 }
 
 .suggestion-card strong {
@@ -300,20 +301,20 @@
 .suggestion-icon--bars,
 .suggestion-icon--doc,
 .source-icon--red {
-  color: #ff2d36;
-  background: rgba(255, 45, 54, 0.09);
+  color: #7047eb;
+  background: rgba(112, 71, 235, 0.1);
 }
 
 .suggestion-icon--trend,
 .source-icon--orange {
-  color: #ff5d13;
-  background: rgba(255, 93, 19, 0.09);
+  color: #4f7df1;
+  background: rgba(79, 125, 241, 0.1);
 }
 
 .suggestion-icon--leaf,
 .source-icon--yellow {
-  color: #ffc20a;
-  background: rgba(255, 194, 10, 0.16);
+  color: #3b9df3;
+  background: rgba(59, 157, 243, 0.12);
 }
 
 .source-icon--gray {
@@ -354,7 +355,7 @@
 .card-title-row button {
   border: 0;
   background: transparent;
-  color: #ef4b16;
+  color: var(--hps);
   font: inherit;
   font-size: 13px;
   font-weight: 900;
@@ -450,9 +451,9 @@
   border-radius: 999px;
 }
 
-.metric-dot--red { background: #ff2d36; }
-.metric-dot--orange { background: #ff7808; }
-.metric-dot--yellow { background: #ffc30f; }
+.metric-dot--red { background: #7047eb; }
+.metric-dot--orange { background: #4f7df1; }
+.metric-dot--yellow { background: #3ba4f4; }
 
 .indicator-main small {
   display: block;
@@ -618,10 +619,10 @@
   display: inline-flex;
   align-items: center;
   gap: 11px;
-  border: 1px solid rgba(255, 91, 28, 0.35);
+  border: 1px solid rgba(112, 71, 235, 0.35);
   border-radius: 9px;
   background: transparent;
-  color: #ef4b16;
+  color: var(--hps);
   padding: 0 23px;
   font: inherit;
   font-size: 14px;

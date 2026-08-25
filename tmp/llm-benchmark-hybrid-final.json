@@ -1,0 +1,393 @@
+[
+  {
+    "provider": "hybrid",
+    "case": "acquisitions_revenue",
+    "question": "Analyse comment la croissance externe et les acquisitions ont influencé le chiffre d'affaires de HPS entre 2021 et 2025, puis expose les risques d'intégration.",
+    "success": true,
+    "answer": "Le chiffre d'affaires consolidé de HPS est passé de **796.695.604 MAD** en 2021 à **1.476.348.064 MAD** en 2025, soit une variation absolue calculée de **+679.7 M MAD** et un taux de croissance annuel composé (CAGR) calculé sur la période de **+16.67 %**.\n\nL'influence des acquisitions externes se manifeste principalement par l'intégration d'entités spécifiques qui ont contribué à cette hausse, notamment :\n*   L'**acquisition du Switch**, de **ICPS** et de **IPRC** initiée durant les dernières années avant 2021 [Rapport Annuel 2021, p. 10], dont la stratégie a permis de renforcer les revenus récurrents & réguliers représentant **352 M MAD soit 73 % des revenus consolidés** au premier semestre 2022 [Rapport Semestriel 2022, p. 6].\n*   L'**intégration de ICPS sur 6 mois en 2022**, qui a généré une croissance représentant **5,6 %** par rapport à la période comparative du premier semestre 2021 (3 mois) [Rapport Semestriel 2022, p. 6].\n*   L'**acquisition de CR2 opérée en septembre 2024**, dont les revenus ont été inclus dans le total consolidé de **1 267,4 millions de dirhams** à fin 2024 [Rapport Annuel 2024, p. 72].\n\nConcernant l'intégration post-acquisition et la consolidation :\n*   Les sociétés contrôlées (comme GPS, HPS Europe, HPS Switch) sont consolidées par **intégration globale** car le contrôle exclusif est présumé pour les participations supérieures à **50 %** [Rapport Semestriel 2024, p. 25].\n*   Les prises de participation réalisées au moment de la création (GPS, HPS Europe, etc.) n'ont pas donné lieu à un écart d'acquisition [Rapport Semestriel 2024, p. 25].\n\nLes risques liés aux acquisitions et l'intégration ne sont pas explicitement détaillés comme des événements survenus dans les preuves fournies ; seules des mentions générales de défis sociétaux ou opérationnels potentiels existent sans lien direct avec une acquisition spécifique récente [Rapport ESG 2022, p. 12]. De plus, la baisse des dépenses externes en 2021 est attribuée à l'absence de certaines charges liées aux acquisitions de 2020 et non comme un risque actuel d'intégration [Rapport Annuel 2021, p. 15].\n\n**Conclusion :** La croissance externe a été le moteur principal des revenus récurrents (73 % en H1 2022) via l'acquisition de Switch, ICPS et IPRC, avec une contribution directe mesurable d'ICPS (+5,6 %) et de CR2 en 2024. L'intégration suit un modèle global pour les entités à plus de 50 %, mais aucune preuve ne détaille actuellement des risques spécifiques d'échec d'intégration ou culturels dans le pack fourni.",
+    "answer_characters": 2528,
+    "citation_count": 8,
+    "source_count": 14,
+    "plan_steps": 4,
+    "coverage": 1.0,
+    "total_seconds": 95.592,
+    "planning_seconds": 10.589,
+    "retrieval_seconds": 16.818,
+    "synthesis_seconds": 68.17,
+    "input_tokens": 9744,
+    "output_tokens": 1041,
+    "total_tokens": 10785,
+    "llm_calls": [
+      {
+        "provider": "ollama",
+        "model": "qwen3.5:9b",
+        "purpose": "planner",
+        "elapsed_seconds": 10.588,
+        "input_tokens": 362,
+        "output_tokens": 290,
+        "total_tokens": 652,
+        "fallback_from": null
+      },
+      {
+        "provider": "ollama",
+        "model": "qwen3.5:9b",
+        "purpose": "synthesis",
+        "elapsed_seconds": 68.17,
+        "input_tokens": 9382,
+        "output_tokens": 751,
+        "total_tokens": 10133,
+        "fallback_from": "openai"
+      }
+    ],
+    "plan": {
+      "objective": "Analyser l'impact des M&A sur le CA de HPS (2021-2024) et évaluer les risques d'intégration.",
+      "steps": [
+        {
+          "id": "metric_1",
+          "kind": "financial_series",
+          "metric": "revenue",
+          "years": [
+            2021,
+            2022,
+            2023,
+            2024,
+            2025
+          ]
+        },
+        {
+          "id": "doc_1",
+          "kind": "document_search",
+          "query": "identifier la liste complète des acquisitions externes réalisées par HPS entre 2021 et 2024 ainsi que le montant de chaque transaction.",
+          "years": [
+            2021,
+            2022,
+            2023,
+            2024,
+            2025
+          ]
+        },
+        {
+          "id": "doc_2",
+          "kind": "document_search",
+          "query": "déterminer la contribution spécifique du chiffre d'affaires généré par les acquisitions identifiées au total de HPS pour chaque année.",
+          "years": [
+            2021,
+            2022,
+            2023,
+            2024,
+            2025
+          ]
+        },
+        {
+          "id": "doc_3",
+          "kind": "document_search",
+          "query": "extraire les rapports d'intégration post-acquisition et les défis opérationnels ou culturels rencontrés par HPS depuis l'acquisition de ses dernières cibles.",
+          "years": [
+            2021,
+            2022,
+            2023,
+            2024,
+            2025
+          ]
+        }
+      ],
+      "chart": null,
+      "repairs": [
+        "duplicate_step:financial_series"
+      ]
+    },
+    "missing_information": [],
+    "conflicts": [],
+    "has_literal_source_placeholder": false
+  },
+  {
+    "provider": "hybrid",
+    "case": "international_revenue",
+    "question": "Explique comment l'expansion internationale a soutenu le chiffre d'affaires de HPS entre 2021 et 2025 et distingue les faits des déductions.",
+    "success": true,
+    "answer": "Entre 2021 et 2025, l'expansion internationale a soutenu le chiffre d'affaires de HPS, comme l'indiquent plusieurs faits et déductions.\n\n**Faits déclarés :**\n1. En 2021, le chiffre d'affaires consolidé de HPS était de 796 695 604 MAD [Rapport Annuel 2021, p. 30].\n2. En 2022, le chiffre d'affaires consolidé a augmenté à 1 007 000 000 MAD [Rapport Annuel 2022, p. 35].\n3. En 2023, le chiffre d'affaires consolidé a atteint 1 191 461 462 MAD [Rapport Annuel 2023, p. 39].\n4. En 2024, le chiffre d'affaires consolidé a été de 1 204 347 601 MAD [Rapport Annuel 2024, p. 70].\n5. En 2025, le chiffre d'affaires consolidé a atteint 1 476 348 064 MAD [Rapport Annuel 2025, p. 58].\n\n**Évolutions observées :**\n- Le chiffre d'affaires a augmenté de 679 652 460 MAD entre 2021 et 2025 [calculé].\n- Cette variation représente une augmentation de 85,31 % [calculé].\n- Le taux de croissance annuel composé (CAGR) sur cette période est de 16,67 % [calculé].\n\n**Déductions :**\n- L'augmentation significative du chiffre d'affaires de HPS peut être attribuée à l'expansion de ses activités à l'international, comme le suggère la mention d'une dynamique forte dans le secteur SaaS et l'intégration réussie de CR2, qui sont des éléments clés de leur stratégie d'expansion [Rapport Annuel 2024, p. 4].\n- HPS a également renforcé ses alliances avec des acteurs majeurs, ce qui a contribué à générer une croissance organique [Rapport Semestriel 2021, p. 16].\n\nEn conclusion, l'expansion internationale de HPS entre 2021 et 2025 a été un facteur déterminant dans l'augmentation de son chiffre d'affaires, soutenue par des stratégies d'intégration et de développement de nouvelles plateformes.",
+    "answer_characters": 1669,
+    "citation_count": 7,
+    "source_count": 11,
+    "plan_steps": 3,
+    "coverage": 1.0,
+    "total_seconds": 29.586,
+    "planning_seconds": 10.055,
+    "retrieval_seconds": 14.501,
+    "synthesis_seconds": 5.016,
+    "input_tokens": 6732,
+    "output_tokens": 771,
+    "total_tokens": 7503,
+    "llm_calls": [
+      {
+        "provider": "ollama",
+        "model": "qwen3.5:9b",
+        "purpose": "planner",
+        "elapsed_seconds": 10.054,
+        "input_tokens": 360,
+        "output_tokens": 283,
+        "total_tokens": 643,
+        "fallback_from": null
+      },
+      {
+        "provider": "openai",
+        "model": "gpt-4o-mini-2024-07-18",
+        "purpose": "synthesis",
+        "elapsed_seconds": 5.016,
+        "input_tokens": 6372,
+        "output_tokens": 488,
+        "total_tokens": 6860,
+        "fallback_from": null
+      }
+    ],
+    "plan": {
+      "objective": "Analyser la contribution de l'international au CA de HPS (2021-2025) en séparant données brutes, évolutions chiffrées et risques",
+      "steps": [
+        {
+          "id": "metric_1",
+          "kind": "financial_series",
+          "metric": "revenue",
+          "years": [
+            2021,
+            2022,
+            2023,
+            2024,
+            2025
+          ]
+        },
+        {
+          "id": "doc_1",
+          "kind": "document_search",
+          "query": "Quelle est la part du chiffre d'affaires international par rapport à celui total pour HPS entre 2021 et 2023 dans les rapports annuels ?",
+          "years": [
+            2021,
+            2022,
+            2023,
+            2024,
+            2025
+          ]
+        },
+        {
+          "id": "doc_2",
+          "kind": "document_search",
+          "query": "Quels sont les risques géopolitiques ou réglementaires spécifiques mentionnés concernant l'expansion internationale de HPS entre 2021 et 2025 ?",
+          "years": [
+            2021,
+            2022,
+            2023,
+            2024,
+            2025
+          ]
+        }
+      ],
+      "chart": null,
+      "repairs": []
+    },
+    "missing_information": [],
+    "conflicts": [],
+    "has_literal_source_placeholder": false
+  },
+  {
+    "provider": "hybrid",
+    "case": "innovation_margin",
+    "question": "Analyse les liens documentés entre PowerCARD, la R&D et la marge opérationnelle de HPS entre 2021 et 2025, puis signale les informations manquantes.",
+    "success": true,
+    "answer": "Entre 2021 et 2025, plusieurs éléments documentés relient PowerCARD, la R&D et la marge opérationnelle de HPS.\n\n1. **Développement de PowerCARD et R&D** : HPS a intensifié ses efforts en matière de R&D, permettant le lancement de la version 4 de PowerCARD. Le budget R&D pour le premier semestre 2021 était de 57,2 M MAD, en hausse de 17,7% par rapport au premier semestre 2020 [Rapport Semestriel 2021, p. 34]. \n\n2. **Impact sur les revenus** : En 2023, l'activité Paiement de HPS a connu une croissance de 19,1%, atteignant 976,9 M MAD de revenus, grâce au déploiement de la version 4 de PowerCARD, à l'expansion géographique et à l'acquisition de nouveaux clients [Rapport Annuel 2023, p. 33].\n\n3. **Marge opérationnelle** : La marge opérationnelle de HPS a évolué comme suit :\n   - 2022 : 16,23% [Rapport Annuel 2022, p. 34]\n   - 2023 : 16,48% [Rapport Annuel 2023, p. 39]\n   - 2024 : 12,75% [Rapport Annuel 2024, p. 70]\n   - 2025 : 14,88% [Rapport Annuel 2025, p. 58]\n\n4. **Évolution de la marge** : La marge opérationnelle a d'abord augmenté de 16,23% en 2022 à 16,48% en 2023, puis a diminué à 12,75% en 2024 avant de remonter à 14,88% en 2025. Ces variations sont [calculé].\n\nLes informations manquantes incluent la marge opérationnelle pour l'année 2021, ce qui empêche une analyse complète de l'évolution sur la période [missing_information]. \n\nEn conclusion, bien que des liens entre PowerCARD, la R&D et la marge opérationnelle soient établis, l'absence de données pour 2021 limite l'analyse de la tendance globale.",
+    "answer_characters": 1527,
+    "citation_count": 6,
+    "source_count": 7,
+    "plan_steps": 2,
+    "coverage": 0.8,
+    "total_seconds": 47.297,
+    "planning_seconds": 20.143,
+    "retrieval_seconds": 20.701,
+    "synthesis_seconds": 6.443,
+    "input_tokens": 4621,
+    "output_tokens": 725,
+    "total_tokens": 5346,
+    "llm_calls": [
+      {
+        "provider": "ollama",
+        "model": "qwen3.5:9b",
+        "purpose": "planner",
+        "elapsed_seconds": 20.142,
+        "input_tokens": 361,
+        "output_tokens": 248,
+        "total_tokens": 609,
+        "fallback_from": null
+      },
+      {
+        "provider": "openai",
+        "model": "gpt-4o-mini-2024-07-18",
+        "purpose": "synthesis",
+        "elapsed_seconds": 6.443,
+        "input_tokens": 4260,
+        "output_tokens": 477,
+        "total_tokens": 4737,
+        "fallback_from": null
+      }
+    ],
+    "plan": {
+      "objective": "Analyse les liens documentés entre PowerCARD, la R&D et la marge opérationnelle de HPS entre 2021 et 2025, puis signale les informations manquantes.",
+      "steps": [
+        {
+          "id": "financial_operating_margin",
+          "kind": "financial_series",
+          "metric": "operating_margin",
+          "years": [
+            2021,
+            2022,
+            2023,
+            2024,
+            2025
+          ]
+        },
+        {
+          "id": "document_1",
+          "kind": "document_search",
+          "query": "Analyse les liens documentés entre PowerCARD, la R&D et la marge opérationnelle de HPS entre 2021 et 2025, puis signale les informations manquantes.",
+          "years": [
+            2021,
+            2022,
+            2023,
+            2024,
+            2025
+          ]
+        }
+      ],
+      "chart": null,
+      "repairs": [
+        "missing_metric:operating_margin",
+        "missing_document_search"
+      ]
+    },
+    "missing_information": [
+      {
+        "subject": "operating_margin",
+        "fiscal_year": 2021
+      }
+    ],
+    "conflicts": [],
+    "has_literal_source_placeholder": false
+  },
+  {
+    "provider": "hybrid",
+    "case": "cyber_continuity",
+    "question": "Quels liens les rapports établissent-ils entre les risques cyber, la continuité d'activité et la confiance des clients entre 2022 et 2025 ?",
+    "success": true,
+    "answer": "Les rapports établissent plusieurs liens entre les risques cyber, la continuité d'activité et la confiance des clients entre 2022 et 2025.\n\n1. **Risques cyber et confiance des clients** : En 2025, HPS a renforcé sa fondation de confiance pour permettre à ses clients d'opérer dans des environnements hautement réglementés, ce qui inclut la conformité aux normes de cybersécurité comme critère décisif pour les appels d'offres. Cela montre que la maturité en cybersécurité est liée à la confiance des clients [Rapport Annuel 2025, p. 16].\n\n2. **Continuité d'activité et rétention des clients** : Un rapport de 2023 indique que l'augmentation de l'activité des clients historiques et l'activation de nouvelles licences sont liées à la continuité d'activité post-cyberattaque, ce qui suggère que la continuité d'activité influence positivement le taux de rétention des clients [Rapport Annuel 2023, p. 34].\n\n3. **Maturité en cybersécurité et sentiment de confiance** : En 2022, HPS a souligné l'importance de renforcer les standards de conformité et de cybersécurité, ce qui est essentiel pour maintenir la confiance des clients [Rapport Annuel 2022, p. 8]. \n\n4. **Conséquences financières de la perte de confiance** : Bien que des déclarations existent sur les conséquences financières indirectes liées à la perte de confiance suite aux risques cyber, les preuves ne fournissent pas de détails explicites sur ces conséquences entre 2023 et 2025 [Rapport Semestriel 2024, p. 33].\n\nEn conclusion, les rapports montrent que la gestion des risques cyber est cruciale pour maintenir la confiance des clients et assurer la continuité d'activité, ce qui est essentiel pour la rétention des clients. Les conséquences financières de la perte de confiance sont mentionnées, mais les détails spécifiques ne sont pas fournis.",
+    "answer_characters": 1811,
+    "citation_count": 4,
+    "source_count": 12,
+    "plan_steps": 4,
+    "coverage": null,
+    "total_seconds": 56.15,
+    "planning_seconds": 19.193,
+    "retrieval_seconds": 29.421,
+    "synthesis_seconds": 7.524,
+    "input_tokens": 8556,
+    "output_tokens": 790,
+    "total_tokens": 9346,
+    "llm_calls": [
+      {
+        "provider": "ollama",
+        "model": "qwen3.5:9b",
+        "purpose": "planner",
+        "elapsed_seconds": 19.191,
+        "input_tokens": 351,
+        "output_tokens": 373,
+        "total_tokens": 724,
+        "fallback_from": null
+      },
+      {
+        "provider": "openai",
+        "model": "gpt-4o-mini-2024-07-18",
+        "purpose": "synthesis",
+        "elapsed_seconds": 7.523,
+        "input_tokens": 8205,
+        "output_tokens": 417,
+        "total_tokens": 8622,
+        "fallback_from": null
+      }
+    ],
+    "plan": {
+      "objective": "Analyser les relations établies dans les rapports entre les incidents de cybersécurité, la résilience opérationnelle (continuité d'activité) et le maintien ou l'érosion de la confiance des clients pour HPS sur la période 2022-2025.",
+      "steps": [
+        {
+          "id": "doc_1",
+          "kind": "document_search",
+          "query": "Comment les rapports relient-ils explicitement les incidents cyber à l'impact sur la confiance des clients entre 2022 et 2024 ?",
+          "years": [
+            2022,
+            2023,
+            2024,
+            2025
+          ]
+        },
+        {
+          "id": "doc_2",
+          "kind": "document_search",
+          "query": "Quels liens les rapports établissent-ils entre la continuité d'activité post-cyberattaque et le taux de rétention des clients ?",
+          "years": [
+            2022,
+            2023,
+            2024,
+            2025
+          ]
+        },
+        {
+          "id": "doc_3",
+          "kind": "document_search",
+          "query": "Comment les rapports décrivent-ils l'évolution du lien entre la maturité en cybersécurité et le sentiment de confiance des clients ?",
+          "years": [
+            2022,
+            2023,
+            2024,
+            2025
+          ]
+        },
+        {
+          "id": "doc_4",
+          "kind": "document_search",
+          "query": "Quelles déclarations existent sur les conséquences financières indirectes liées à la perte de confiance suite aux risques cyber entre 2023 et 2025 ?",
+          "years": [
+            2022,
+            2023,
+            2024,
+            2025
+          ]
+        }
+      ],
+      "chart": null,
+      "repairs": []
+    },
+    "missing_information": [],
+    "conflicts": [],
+    "has_literal_source_placeholder": false
+  },
+  {
+    "provider": "hybrid",
+    "case": "market_revenue",
+    "question": "Mets en relation l'évolution du chiffre d'affaires entre 2021 et 2025 avec la valorisation boursière actuelle, sans présenter la corrélation comme une causalité.",
+    "success": false,
+    "answer": "",
+    "answer_characters": 0,
+    "citation_count": 0,
+    "source_count": 0,
+    "plan_steps": 0,
+    "coverage": null,
+    "total_seconds": null,
+    "planning_seconds": null,
+    "retrieval_seconds": null,
+    "synthesis_seconds": null,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "total_tokens": 0,
+    "llm_calls": [],
+    "plan": null,
+    "missing_information": [],
+    "conflicts": [],
+    "has_literal_source_placeholder": false,
+    "error": "LLMProviderError: Échec du fournisseur ollama: ConnectTimeout"
+  }
+]

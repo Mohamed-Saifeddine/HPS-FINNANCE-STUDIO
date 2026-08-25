@@ -1,7 +1,7 @@
 """Ask the supervisor multi-agent a question (Phase 6b).
 
-Same contract as `ask` (single agent) but routed through the supervisor, which
-delegates to the Financial / Document specialists and can chain a chart. The
+Same contract as `ask` but routed through the full supervisor, which delegates
+to the Financial / Document specialists and can chain a chart. The
 supervisor's delegations are journaled as ToolCall rows for auditability.
 """
 

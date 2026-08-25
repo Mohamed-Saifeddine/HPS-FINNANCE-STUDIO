@@ -1,0 +1,574 @@
+                Oui. Voici les blocs de texte détaillés que tu pourras directement
+                intégrer dans ton document ou envoyer à Codex. J ai rédigé cela
+                comme des spéci cations fonctionnelles et techniques, pas comme
+                de simples idées.
+
+                ⸻
+
+
+                1. Shared AnalysisState
+                Objectif
+
+                L architecture actuelle repose sur des agents ReAct possédant
+                chacun leur propre état temporaire, ainsi que sur un workflow multi-
+                hop utilisant une structure Python locale pour agréger les résultats
+                des différentes branches. Cette approche fonctionne correctement
+                mais ne permet pas aux différents composants de partager un
+                contexte commun pendant toute la durée de l analyse.
+
+                L objectif est d introduire un AnalysisState partagé, qui deviendra la
+                source unique de vérité durant l exécution d une requête. Chaque
+                nœud du workflow devra lire l état existant, y ajouter uniquement les
+                informations qu il produit, puis transmettre cet état enrichi au nœud
+                suivant.
+
+                Cet état devra contenir toutes les informations utiles à l analyse : la
+                question de l utilisateur, l intention détectée, le workflow sélectionné,
+                le plan d exécution, les preuves documentaires, les séries financières,
+                les calculs réalisés, les données de marché, les sources, les citations,
+                les graphiques générés, les erreurs éventuelles, les informations
+                manquantes ainsi que la réponse finale.
+
+                Cette approche permettra d éviter les recherches documentaires
+                redondantes, de faciliter le partage des preuves entre les agents,
+                d améliorer la traçabilité de l analyse et de préparer l intégration
+                future d un véritable StateGraph LangGraph avec reprise sur
+                interruption et persistance de l état.
+                                                                          ’
+                                                                      ’
+                                                                  ’
+                                                              ’
+                                                          ’
+                                                      ’
+                                                  ’
+                                              ’
+                                          ’
+                                      ’
+                                  ’
+                             fi
+                         ’
+                     ’
+                 ’
+            ’
+        ’
+    ’
+’
+’
+                Cette approche permettra d éviter les recherches documentaires
+                redondantes, de faciliter le partage des preuves entre les agents,
+                d améliorer la traçabilité de l analyse et de préparer l intégration
+                future d un véritable StateGraph LangGraph avec reprise sur
+                interruption et persistance de l état.
+                ⸻
+
+
+                2. Evidence Builder
+                Objectif
+
+                Aujourd hui, le moteur de recherche documentaire retourne
+                principalement une liste de passages textuels provenant des rapports
+                financiers. Même si ces passages sont pertinents, ils contiennent
+                souvent des informations répétées, des citations similaires ou
+                plusieurs formulations décrivant le même événement.
+
+                L objectif de l Evidence Builder est de transformer ces passages en
+                un Financial Evidence Pack structuré.
+
+                Chaque preuve devra être normalisée et regroupée selon son
+                domaine fonctionnel : KPI, risques, acquisitions, stratégie,
+                commentaires du management, données de marché, événements
+                financiers ou informations ESG.
+
+                Chaque élément devra contenir au minimum :
+
+                     •
+                     •
+                     •
+                     •
+                     •
+                     •
+                     •
+                     •
+                     •
+
+
+
+                                                            ’
+                                         ’
+                                     ’
+                                 ’
+                 ’
+        ’   ’
+    ’
+’
+     •
+     •
+     •
+
+    L Evidence Builder devra également fusionner automatiquement les
+    passages similaires, supprimer les doublons, regrouper les
+    informations provenant de plusieurs rapports et construire une
+    représentation compacte des connaissances disponibles.
+
+    Ainsi, le modèle de langage ne travaillera plus directement sur des
+    chunks mais sur un ensemble de faits déjà structurés et validés.
+    ⸻
+
+
+    3. Evidence Verifier
+    Objectif
+
+    Après la construction du Financial Evidence Pack, une étape de
+    vérification devra être exécutée avant toute génération de réponse.
+
+    L Evidence Verifier aura pour responsabilité de contrôler la cohérence
+    des preuves collectées.
+
+    Il devra notamment vérifier :
+
+     •
+     •
+     •
+     •
+     •
+     •
+     •
+     •
+     •
+
+
+
+
+’
+’
+         •
+
+        Lorsque plusieurs rapports contiennent des informations
+        contradictoires, le système ne devra pas choisir arbitrairement une
+        version mais signaler explicitement cette contradiction.
+
+        Lorsque certaines preuves sont absentes, le Verifier devra pouvoir
+        demander automatiquement une recherche documentaire
+        supplémentaire ciblée avant de lancer la synthèse finale.
+
+        Cette étape constitue une protection supplémentaire contre les
+        hallucinations et garantit que le LLM ne travaille qu à partir de
+        données vérifiées.
+        ⸻
+
+
+        4. Confidence Manager
+        Objectif
+
+        Aujourd hui, la plateforme renvoie uniquement une réponse textuelle.
+
+        Le Confidence Manager devra calculer automatiquement un
+        ensemble d indicateurs permettant d évaluer la qualité réelle de cette
+        réponse.
+
+        Ces indicateurs pourront notamment inclure :
+
+         •
+         •
+         •
+         •
+         •
+         •
+         •
+
+        Ces informations permettront au frontend d afficher un indicateur de
+        confiance et aideront l utilisateur à distinguer une réponse fortement
+        documentée d une réponse reposant sur un nombre limité de
+                                                 ’
+                                          ’
+                                  ’
+                   ’
+          ’
+    ’
+’
+        Ces informations permettront au frontend d afficher un indicateur de
+        confiance et aideront l utilisateur à distinguer une réponse fortement
+        documentée d une réponse reposant sur un nombre limité de
+        preuves.
+        ⸻
+
+
+        5. Evidence Compression
+        Objectif
+
+        Le retrieval hybride peut retourner plusieurs passages traitant du
+        même sujet.
+
+        L objectif de l Evidence Compression est de réduire le volume
+        d informations envoyé au LLM sans perdre les éléments essentiels.
+
+        Cette étape devra :
+
+             •
+             •
+             •
+             •
+             •
+             •
+             •
+
+        Le résultat sera un contexte beaucoup plus compact contenant
+        uniquement les informations réellement utiles à la génération de la
+        réponse.
+
+        Cette réduction du contexte permettra de diminuer le nombre de
+        tokens utilisés, d améliorer les performances du modèle et de réduire
+        le risque de confusion.
+
+        ⸻
+
+
+
+
+                                         ’
+                     ’
+                 ’
+             ’
+         ’
+    ’
+’
+    ⸻
+
+
+    6. Report Generator V2
+    Objectif
+
+    La génération d un rapport financier complet ne doit plus reposer sur
+    un unique appel au modèle de langage.
+
+    Le nouveau Report Generator devra fonctionner sous la forme d un
+    pipeline spécialisé.
+
+    À partir du Financial Evidence Pack, le système devra construire
+    automatiquement un plan de rapport puis générer indépendamment
+    chacune des sections.
+
+    Par exemple :
+
+     •
+     •
+     •
+     •
+     •
+     •
+     •
+     •
+
+    Chaque section sera générée uniquement à partir des preuves qui lui
+    sont associées.
+
+    Une fois toutes les sections produites, un processus d harmonisation
+    assemblera le document final afin d assurer la cohérence du style,
+    d éliminer les répétitions et de conserver toutes les citations.
+
+    Cette approche améliorera significativement la qualité des rapports
+    tout en réduisant les hallucinations.
+
+
+                                                           ’
+                                                 ’
+                             ’
+         ’
+’
+Cette approche améliorera significativement la qualité des rapports
+tout en réduisant les hallucinations.
+
+⸻
+
+
+7. Reviewer Agent
+Objectif
+
+Après la génération du rapport, un Reviewer Agent devra effectuer
+une relecture automatique.
+
+Contrairement au modèle principal, ce composant n aura pas pour
+objectif de produire de nouvelles informations.
+
+Son rôle sera exclusivement de vérifier :
+
+ •
+ •
+ •
+ •
+ •
+ •
+ •
+
+Si une incohérence est détectée, le Reviewer pourra soit corriger
+automatiquement la formulation, soit demander une nouvelle
+génération de la section concernée.
+⸻
+
+
+8. Financial Ontology
+Objectif
+
+Le système utilise actuellement différents synonymes financiers
+provenant des questions utilisateurs.
+
+
+
+
+                                            ’
+Le système utilise actuellement différents synonymes financiers
+provenant des questions utilisateurs.
+
+Il est proposé de construire une véritable ontologie financière
+centralisant les relations entre les différents concepts métier.
+
+Par exemple, les expressions « chiffre d affaires », « revenue »,
+« sales », « turnover » ou « CA » devront être associées à une même
+entité métier.
+
+Cette ontologie devra également définir les relations entre les KPI, les
+états financiers, les données de marché, les secteurs d activité, les
+acquisitions, les risques et les autres concepts manipulés par la
+plateforme.
+
+Elle sera utilisée par le SmartRouter, le Query Normalizer, le Retrieval
+ainsi que les différents agents.
+⸻
+
+
+9. Financial Query Normalizer
+Objectif
+
+Avant toute recherche documentaire, les requêtes devront être
+normalisées.
+
+Le Financial Query Normalizer devra identifier automatiquement :
+
+ •
+ •
+ •
+ •
+ •
+ •
+ •
+ •
+
+
+                                              ’
+                             ’
+ •
+
+Il utilisera ensuite la Financial Ontology afin de transformer la requête
+utilisateur en une représentation standardisée, optimisée pour le
+retrieval hybride.
+
+Cette étape permettra de réduire les appels LLM destinés
+uniquement à reformuler les questions.
+
+⸻
+
+
+10. Shared Retrieval Cache
+Objectif
+
+Les workflows complexes peuvent lancer plusieurs recherches
+documentaires portant sur des sujets similaires.
+
+Le Shared Retrieval Cache permettra de mémoriser les résultats des
+recherches effectuées pendant une même analyse.
+
+La clé du cache pourra être construite à partir de la requête
+normalisée, des filtres documentaires et des années concernées.
+
+Toutes les branches du workflow pourront alors réutiliser directement
+ces résultats sans relancer un nouveau retrieval.
+
+Cette optimisation réduira les temps de réponse ainsi que la
+consommation de ressources.
+⸻
+
+
+11. Plan Cache
+Objectif
+
+Le Planner produit très souvent le même plan pour des questions
+similaires.
+        Le Planner produit très souvent le même plan pour des questions
+        similaires.
+
+        Le Plan Cache devra conserver les plans précédemment générés.
+
+        Lorsqu une nouvelle question possède une structure proche d une
+        requête déjà rencontrée, le système pourra réutiliser directement le
+        plan existant sans effectuer un nouvel appel au LLM.
+
+        Cette optimisation réduira le coût des analyses multi-hop.
+        ⸻
+
+
+        12. Reasoning Memory
+        Objectif
+
+        Le raisonnement effectué pendant un workflow multi-hop reste
+        aujourd hui implicite.
+
+        Le Reasoning Memory a pour objectif de rendre ce raisonnement
+        explicite.
+
+        Chaque étape devra enregistrer :
+
+         •
+         •
+         •
+         •
+
+        Cette mémoire permettra d expliquer précisément comment la
+        réponse finale a été construite et facilitera les audits ainsi que le
+        débogage des workflows.
+        ⸻
+
+
+        13. Financial Knowledge Graph
+
+                                                              ’
+                        ’
+    ’
+’
+13. Financial Knowledge Graph
+Objectif
+
+En complément du retrieval vectoriel, le système pourra construire
+progressivement un graphe de connaissances financières.
+
+Les entreprises, KPI, risques, produits, acquisitions, segments,
+dirigeants, pays et documents seront représentés sous forme de
+nœuds reliés par des relations explicites.
+
+Ce graphe permettra d améliorer les requêtes complexes nécessitant
+plusieurs niveaux de raisonnement et de compléter les recherches
+documentaires traditionnelles.
+⸻
+
+
+14. Metrics & Monitoring
+Objectif
+
+Le système mesure déjà les temps d exécution.
+
+Il est proposé d étendre ces métriques afin de suivre également :
+
+ •
+ •
+ •
+ •
+ •
+ •
+ •
+ •
+ •
+
+Ces informations permettront d optimiser progressivement les
+performances de la plateforme.
+
+                         ’
+                    ’
+           ’
+     ’
+    Ces informations permettront d optimiser progressivement les
+    performances de la plateforme.
+    ⸻
+
+
+    15. Stateful Multi-Hop Workflow
+    Objectif
+
+    Le workflow multi-hop actuel repose sur une orchestration Python
+    utilisant une liste de résultats.
+
+    L évolution proposée consiste à faire progressivement migrer ce
+    workflow vers un véritable StateGraph partagé.
+
+    Chaque étape enrichira directement l AnalysisState commun.
+
+    Cette évolution facilitera le partage des preuves, la reprise après
+    interruption, les recherches ciblées automatiques, les boucles de
+    vérification ainsi que la persistance complète de l état du workflow.
+
+    ⸻
+
+
+    16. Financial Consistency Checker
+    Objectif
+
+    Le Financial Consistency Checker sera chargé de vérifier la
+    cohérence globale de l analyse financière.
+
+    Il comparera notamment les calculs réalisés en Python, les
+    commentaires du management, les séries financières, les données de
+    marché ainsi que les conclusions produites par le modèle.
+
+    Toute incohérence détectée sera signalée avant la génération finale
+    de la réponse.
+
+
+
+
+                                           ’
+                                ’
+                          ’
+                ’
+’
+⸻
+
+
+17. Prompt Optimizer
+Objectif
+
+Les prompts utilisés aujourd hui sont principalement construits selon
+le workflow sélectionné.
+
+Le Prompt Optimizer devra générer automatiquement des prompts
+spécialisés selon le contexte : analyse documentaire, comparaison
+financière, génération de rapport, graphique, valorisation ou analyse
+multi-hop.
+
+Cette adaptation permettra d améliorer la qualité des réponses tout
+en limitant la taille des prompts.
+⸻
+
+
+18. Enterprise Audit Trail
+Objectif
+
+Chaque étape de l analyse devra être enregistrée afin de garantir une
+traçabilité complète.
+
+Le système conservera notamment :
+
+ •
+ •
+ •
+ •
+ •
+ •
+ •
+
+
+
+
+                     ’
+                 ’
+      ’
+     •
+     •
+     •
+     •
+
+    Cette fonctionnalité facilitera les audits, le débogage ainsi que
+    l amélioration continue de la plateforme.
+
+
+
+
+’
+

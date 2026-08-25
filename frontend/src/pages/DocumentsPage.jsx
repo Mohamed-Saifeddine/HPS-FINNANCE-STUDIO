@@ -2,12 +2,6 @@ import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState }
 import { documentFileUrl, fetchDocuments, uploadDocument } from '../api.js'
 import './DocumentsPage.css'
 
-const AGENTS = [
-  { id: 'multi', label: 'Multi-agent (superviseur)' },
-  { id: 'financial', label: 'Agent financier' },
-  { id: 'single', label: 'Agent unique (baseline)' },
-]
-
 const TYPE_OPTIONS = [
   { value: 'annual_report', label: 'Rapport Annuel' },
   { value: 'interim_report', label: 'Rapport Semestriel' },
@@ -17,7 +11,7 @@ const TYPE_OPTIONS = [
   { value: 'proxy_form', label: 'Formulaire de vote' },
 ]
 
-const TYPE_COLORS = ['#ff2d36', '#ff7808', '#ffc30f', '#f6c77c', '#9aa1ab']
+const TYPE_COLORS = ['#7047eb', '#4f7df1', '#3ba4f4', '#8b5cf6', '#9aa1b2']
 
 function formatDate(iso) {
   if (!iso) return 'Non ingéré'
@@ -52,13 +46,7 @@ function Icon({ name }) {
   )
 }
 
-function ThemeMenu() {
-  const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || 'light')
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme
-    try { localStorage.setItem('hps-theme', theme) } catch { /* ignored */ }
-  }, [theme])
-
+function ThemeMenu({ theme, setTheme }) {
   return (
     <label className="docs-select docs-select--theme">
       <span aria-hidden="true">{theme === 'dark' ? '☾' : '☼'}</span>
@@ -70,16 +58,8 @@ function ThemeMenu() {
   )
 }
 
-function AgentMenu() {
-  const [agent, setAgent] = useState('multi')
-  return (
-    <label className="docs-select docs-select--agent">
-      <span className="docs-agent-badge" aria-hidden="true">AI</span>
-      <select value={agent} onChange={(e) => setAgent(e.target.value)} aria-label="Agent">
-        {AGENTS.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
-      </select>
-    </label>
-  )
+function PdfBadge() {
+  return <span className="pdf-badge" aria-hidden="true"><b>PDF</b></span>
 }
 
 const UploadZone = forwardRef(function UploadZone({ onUploaded }, ref) {
@@ -124,7 +104,7 @@ const UploadZone = forwardRef(function UploadZone({ onUploaded }, ref) {
     return (
       <section className="upload-confirm">
         <div className="upload-confirm-file">
-          <span className="doc-file-mini"><Icon name="file" /></span>
+          <span className="doc-file-mini"><PdfBadge /></span>
           <div>
             <strong>{pendingFile.name}</strong>
             <span>{(pendingFile.size / 1024 / 1024).toFixed(1)} Mo</span>
@@ -190,19 +170,6 @@ const UploadZone = forwardRef(function UploadZone({ onUploaded }, ref) {
   )
 })
 
-function StatCard({ icon, label, value, note, tone = 'red' }) {
-  return (
-    <article className="docs-stat">
-      <span className={`docs-stat-icon docs-stat-icon--${tone}`}><Icon name={icon} /></span>
-      <div>
-        <span>{label}</span>
-        <strong>{value}</strong>
-        <em>{note}</em>
-      </div>
-    </article>
-  )
-}
-
 function StatusChip({ doc }) {
   if (doc.vectorized) return <span className="doc-status ok">Indexé</span>
   if (doc.status === 'failed') return <span className="doc-status failed">Échec</span>
@@ -213,7 +180,7 @@ function DocumentRow({ doc }) {
   return (
     <div className="doc-row">
       <div className="doc-title-cell">
-        <span className="doc-file-mini"><Icon name="file" /></span>
+        <span className="doc-file-mini"><PdfBadge /></span>
         <div>
           <strong>{doc.title}</strong>
           <span>
@@ -329,7 +296,7 @@ function HealthPanel({ docs }) {
   )
 }
 
-export default function DocumentsPage() {
+export default function DocumentsPage({ theme, setTheme }) {
   const [docs, setDocs] = useState(null)
   const [error, setError] = useState(null)
   const [query, setQuery] = useState('')
@@ -351,13 +318,6 @@ export default function DocumentsPage() {
 
   const documents = docs || []
   const years = useMemo(() => [...new Set(documents.map((doc) => doc.year))].sort((a, b) => b - a), [documents])
-  const totalChunks = documents.reduce((sum, doc) => sum + doc.chunks, 0)
-  const indexedDocs = documents.filter((doc) => doc.vectorized).length
-  const latestIngested = documents
-    .filter((doc) => doc.uploaded_at)
-    .sort((a, b) => new Date(b.uploaded_at) - new Date(a.uploaded_at))[0]
-  const quality = documents.length ? Math.round((indexedDocs / documents.length) * 1000) / 10 : 0
-
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
     const list = documents.filter((doc) => {
@@ -399,6 +359,7 @@ export default function DocumentsPage() {
             </div>
           </div>
           <div className="docs-header-actions">
+            <ThemeMenu theme={theme} setTheme={setTheme} />
             <button className="docs-action-btn docs-action-btn--ghost" onClick={() => uploadZoneRef.current?.openPicker()}>
               <Icon name="import" />
               Importer
@@ -412,13 +373,6 @@ export default function DocumentsPage() {
 
         <div className="documents-layout">
           <div className="documents-primary">
-            <section className="docs-stat-grid">
-              <StatCard icon="file" label="Documents indexés" value={docs ? documents.length : '--'} note={`${indexedDocs} vectorisés`} tone="red" />
-              <StatCard icon="layers" label="Passages vectorisés" value={docs ? totalChunks.toLocaleString('fr-FR') : '--'} note="Total" tone="orange" />
-              <StatCard icon="calendar" label="Dernière ingestion" value={latestIngested ? formatDate(latestIngested.uploaded_at) : '--'} note={latestIngested ? '08:45' : 'À lancer'} tone="blue" />
-              <StatCard icon="shield" label="Qualité d'indexation" value={documents.length ? `${quality.toLocaleString('fr-FR')} %` : '--'} note="Excellente" tone="green" />
-            </section>
-
             <UploadZone ref={uploadZoneRef} onUploaded={handleUploaded} />
 
             <div className="documents-toolbar">

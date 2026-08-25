@@ -1,0 +1,328 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2600" height="2100" viewBox="0 0 2600 2100">
+  <defs>
+    <linearGradient id="titleGradient" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7047eb"/>
+      <stop offset="1" stop-color="#4d8df7"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="5" stdDeviation="8" flood-color="#24213a" flood-opacity="0.12"/>
+    </filter>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M0,0 L12,6 L0,12 Z" fill="#7567d9"/>
+    </marker>
+    <marker id="arrowRed" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M0,0 L12,6 L0,12 Z" fill="#e45462"/>
+    </marker>
+    <style>
+      text { font-family: Inter, Arial, sans-serif; fill: #1d1b27; letter-spacing: 0; }
+      .title { font-size: 44px; font-weight: 700; fill: white; }
+      .subtitle { font-size: 21px; fill: #ece8ff; }
+      .section-title { font-size: 25px; font-weight: 700; }
+      .node-title { font-size: 21px; font-weight: 700; }
+      .node-text { font-size: 17px; fill: #5e5a6d; }
+      .small { font-size: 15px; fill: #696576; }
+      .file { font-family: Menlo, Consolas, monospace; font-size: 15px; fill: #57499f; }
+      .section { fill: #f7f7fb; stroke: #deddea; stroke-width: 2; rx: 18; }
+      .node { fill: #ffffff; stroke: #d9d7e5; stroke-width: 2; rx: 12; filter: url(#shadow); }
+      .purple { fill: #f1edff; stroke: #a99afa; }
+      .blue { fill: #edf5ff; stroke: #80b4f8; }
+      .green { fill: #eaf8f1; stroke: #70cba1; }
+      .amber { fill: #fff7e9; stroke: #e7b96b; }
+      .red { fill: #fff0f2; stroke: #e58b95; }
+      .dark { fill: #29263a; stroke: #29263a; }
+      .dark-title { fill: white; font-size: 21px; font-weight: 700; }
+      .dark-text { fill: #dcd8f1; font-size: 16px; }
+      .edge { fill: none; stroke: #7567d9; stroke-width: 3; marker-end: url(#arrow); }
+      .edge-red { fill: none; stroke: #e45462; stroke-width: 3; marker-end: url(#arrowRed); }
+      .edge-dash { fill: none; stroke: #7567d9; stroke-width: 3; stroke-dasharray: 9 7; marker-end: url(#arrow); }
+      .label { font-size: 14px; font-weight: 700; fill: #6657bb; }
+    </style>
+  </defs>
+
+  <rect width="2600" height="2100" fill="#f2f3f9"/>
+  <rect x="0" y="0" width="2600" height="125" fill="url(#titleGradient)"/>
+  <text x="70" y="58" class="title">HPS Financial AI Studio - Architecture Agentique et StateGraph</text>
+  <text x="72" y="94" class="subtitle">Du message utilisateur a la reponse financiere verifiee, sourcee et visualisee</text>
+
+  <!-- Input and query intelligence -->
+  <rect x="45" y="160" width="2510" height="235" class="section"/>
+  <text x="70" y="200" class="section-title">1. Entree, memoire et comprehension de la requete</text>
+
+  <rect x="75" y="230" width="270" height="125" class="node blue"/>
+  <text x="100" y="265" class="node-title">Utilisateur + Frontend</text>
+  <text x="100" y="295" class="node-text">Chat, historique, sources</text>
+  <text x="100" y="320" class="node-text">et graphiques</text>
+
+  <rect x="410" y="230" width="320" height="125" class="node"/>
+  <text x="435" y="265" class="node-title">API et memoire</text>
+  <text x="435" y="295" class="file">views.py</text>
+  <text x="435" y="322" class="node-text">Contexte de conversation</text>
+
+  <rect x="795" y="230" width="350" height="125" class="node purple"/>
+  <text x="820" y="265" class="node-title">Query Intelligence</text>
+  <text x="820" y="295" class="file">query_intelligence.py</text>
+  <text x="820" y="322" class="node-text">Intent, entites, workflow</text>
+
+  <rect x="1210" y="230" width="350" height="125" class="node purple"/>
+  <text x="1235" y="265" class="node-title">Query Normalizer</text>
+  <text x="1235" y="295" class="file">query_normalizer.py</text>
+  <text x="1235" y="322" class="node-text">KPI, annees, besoins</text>
+
+  <rect x="1625" y="230" width="390" height="125" class="node amber"/>
+  <text x="1650" y="265" class="node-title">Superviseur</text>
+  <text x="1650" y="295" class="file">agents/supervisor.py</text>
+  <text x="1650" y="322" class="node-text">Choisit le chemin d'execution</text>
+
+  <rect x="2080" y="230" width="425" height="125" class="node dark"/>
+  <text x="2105" y="265" class="dark-title">LLM Gateway</text>
+  <text x="2105" y="295" class="dark-text">GPT-4o-mini / Ollama distant</text>
+  <text x="2105" y="322" class="dark-text">Timeouts, budgets, fallback</text>
+
+  <path d="M345 292 H410" class="edge"/>
+  <path d="M730 292 H795" class="edge"/>
+  <path d="M1145 292 H1210" class="edge"/>
+  <path d="M1560 292 H1625" class="edge"/>
+  <path d="M2015 292 H2080" class="edge"/>
+
+  <!-- Router -->
+  <rect x="45" y="430" width="520" height="520" class="section"/>
+  <text x="70" y="470" class="section-title">2. Routage du superviseur</text>
+
+  <rect x="85" y="505" width="440" height="80" class="node purple"/>
+  <text x="110" y="538" class="node-title">Question complexe / comparative</text>
+  <text x="110" y="564" class="file">state_graph_workflow.py</text>
+
+  <rect x="85" y="610" width="440" height="80" class="node green"/>
+  <text x="110" y="643" class="node-title">KPI direct ou serie simple</text>
+  <text x="110" y="669" class="file">analysis_workflow.py</text>
+
+  <rect x="85" y="715" width="440" height="80" class="node blue"/>
+  <text x="110" y="748" class="node-title">Question documentaire</text>
+  <text x="110" y="774" class="file">agents/specialists.py</text>
+
+  <rect x="85" y="820" width="440" height="80" class="node amber"/>
+  <text x="110" y="853" class="node-title">Graphique simple</text>
+  <text x="110" y="879" class="file">quantitative_workflow.py</text>
+
+  <!-- State graph section -->
+  <rect x="600" y="430" width="1955" height="975" class="section"/>
+  <text x="630" y="470" class="section-title">3. StateGraph partage - chaque noeud enrichit le meme MultiHopGraphState</text>
+
+  <rect x="645" y="510" width="270" height="105" class="node purple"/>
+  <text x="670" y="545" class="node-title">PLAN</text>
+  <text x="670" y="573" class="file">multi_hop_workflow.py</text>
+  <text x="670" y="597" class="node-text">Plan initial</text>
+
+  <rect x="970" y="510" width="270" height="105" class="node purple"/>
+  <text x="995" y="545" class="node-title">VALIDATE</text>
+  <text x="995" y="573" class="file">plan_validator.py</text>
+  <text x="995" y="597" class="node-text">Controle les etapes</text>
+
+  <rect x="1295" y="510" width="270" height="105" class="node purple"/>
+  <text x="1320" y="545" class="node-title">REPAIR</text>
+  <text x="1320" y="573" class="file">plan_repairer.py</text>
+  <text x="1320" y="597" class="node-text">Complete le plan</text>
+
+  <rect x="1620" y="510" width="280" height="105" class="node amber"/>
+  <text x="1645" y="545" class="node-title">DISPATCH PARALLELE</text>
+  <text x="1645" y="573" class="file">Send() + ThreadPool</text>
+  <text x="1645" y="597" class="node-text">Lance les hops independants</text>
+
+  <path d="M915 562 H970" class="edge"/>
+  <path d="M1240 562 H1295" class="edge"/>
+  <path d="M1565 562 H1620" class="edge"/>
+
+  <!-- Parallel tool lane -->
+  <rect x="645" y="670" width="330" height="100" class="node green"/>
+  <text x="670" y="705" class="node-title">Serie financiere</text>
+  <text x="670" y="733" class="file">financial_series_tool</text>
+  <text x="670" y="757" class="small">BDD puis retrieval si absent</text>
+
+  <rect x="1005" y="670" width="300" height="100" class="node blue"/>
+  <text x="1030" y="705" class="node-title">Documents</text>
+  <text x="1030" y="733" class="file">retriever_tool</text>
+  <text x="1030" y="757" class="small">Passages et explications</text>
+
+  <rect x="1335" y="670" width="300" height="100" class="node amber"/>
+  <text x="1360" y="705" class="node-title">Marche</text>
+  <text x="1360" y="733" class="file">market_data_tool</text>
+  <text x="1360" y="757" class="small">Cours, PER, EPS, dividende</text>
+
+  <rect x="1665" y="670" width="300" height="100" class="node amber"/>
+  <text x="1690" y="705" class="node-title">Valorisation</text>
+  <text x="1690" y="733" class="file">valuation_tool</text>
+  <text x="1690" y="757" class="small">Capitalisation et ratios</text>
+
+  <rect x="1995" y="670" width="300" height="100" class="node green"/>
+  <text x="2020" y="705" class="node-title">Calculs</text>
+  <text x="2020" y="733" class="file">calculator_tool</text>
+  <text x="2020" y="757" class="small">Variation, CAGR, formules</text>
+
+  <path d="M1760 615 V642 H810 V670" class="edge"/>
+  <path d="M1760 615 V642 H1155 V670" class="edge"/>
+  <path d="M1760 615 V642 H1485 V670" class="edge"/>
+  <path d="M1760 615 V642 H1815 V670" class="edge"/>
+  <path d="M1760 615 V642 H2145 V670" class="edge"/>
+
+  <rect x="835" y="825" width="350" height="110" class="node blue"/>
+  <text x="860" y="860" class="node-title">EVIDENCE BUILDER</text>
+  <text x="860" y="888" class="file">evidence_builder.py</text>
+  <text x="860" y="914" class="node-text">Normalise, fusionne, deduplique</text>
+
+  <rect x="1280" y="825" width="360" height="110" class="node red"/>
+  <text x="1305" y="860" class="node-title">EVIDENCE VERIFIER</text>
+  <text x="1305" y="888" class="file">evidence_verifier.py</text>
+  <text x="1305" y="914" class="node-text">Complete / retry / insufficient</text>
+
+  <path d="M810 770 V795 H1010 V825" class="edge"/>
+  <path d="M1155 770 V795 H1010 V825" class="edge"/>
+  <path d="M1485 770 V795 H1010 V825" class="edge"/>
+  <path d="M1815 770 V795 H1010 V825" class="edge"/>
+  <path d="M2145 770 V795 H1010 V825" class="edge"/>
+  <path d="M1185 880 H1280" class="edge"/>
+
+  <rect x="1750" y="825" width="360" height="110" class="node red"/>
+  <text x="1775" y="860" class="node-title">RETRY CIBLE</text>
+  <text x="1775" y="888" class="file">retrieval KPI / annee / source</text>
+  <text x="1775" y="914" class="node-text">Maximum de tentatives controle</text>
+  <path d="M1640 860 H1750" class="edge-red"/>
+  <text x="1666" y="845" class="label">retry</text>
+  <path d="M1930 935 V980 H1010 V935" class="edge-red"/>
+
+  <rect x="690" y="1030" width="330" height="110" class="node red"/>
+  <text x="715" y="1065" class="node-title">PREUVES INSUFFISANTES</text>
+  <text x="715" y="1093" class="node-text">Explique ce qui manque</text>
+  <text x="715" y="1119" class="node-text">sans inventer de valeur</text>
+
+  <rect x="1110" y="1030" width="390" height="110" class="node purple"/>
+  <text x="1135" y="1065" class="node-title">COMPARATIVE ANALYSIS</text>
+  <text x="1135" y="1093" class="file">comparative_analysis.py</text>
+  <text x="1135" y="1119" class="node-text">Ecarts, CAGR, tendances, extrema</text>
+
+  <rect x="1590" y="1030" width="390" height="110" class="node blue"/>
+  <text x="1615" y="1065" class="node-title">RETRIEVAL COMPARATIF</text>
+  <text x="1615" y="1093" class="node-text">Cherche les facteurs explicatifs</text>
+  <text x="1615" y="1119" class="node-text">dans les rapports</text>
+
+  <path d="M1370 935 V982 H855 V1030" class="edge-red"/>
+  <text x="1035" y="970" class="label">insufficient</text>
+  <path d="M1460 935 V1030" class="edge"/>
+  <text x="1470" y="982" class="label">complete</text>
+  <path d="M1500 1085 H1590" class="edge-dash"/>
+  <path d="M1785 1030 V990 H1010 V935" class="edge-dash"/>
+
+  <rect x="1110" y="1210" width="390" height="110" class="node green"/>
+  <text x="1135" y="1245" class="node-title">FINANCIAL COMMENTARY</text>
+  <text x="1135" y="1273" class="file">financial_commentary.py</text>
+  <text x="1135" y="1299" class="node-text">Synthese professionnelle sourcee</text>
+
+  <rect x="1660" y="1210" width="350" height="110" class="node blue"/>
+  <text x="1685" y="1245" class="node-title">CHART</text>
+  <text x="1685" y="1273" class="file">chart_tool</text>
+  <text x="1685" y="1299" class="node-text">Simple ou multi-series</text>
+
+  <rect x="2140" y="1210" width="330" height="110" class="node dark"/>
+  <text x="2165" y="1245" class="dark-title">REPONSE FINALE</text>
+  <text x="2165" y="1273" class="dark-text">Texte + calculs + sources</text>
+  <text x="2165" y="1299" class="dark-text">+ graphique + timings</text>
+
+  <path d="M1305 1140 V1210" class="edge"/>
+  <path d="M1020 1085 H1060 V1265 H1110" class="edge"/>
+  <path d="M1500 1265 H1660" class="edge"/>
+  <path d="M2010 1265 H2140" class="edge"/>
+
+  <!-- RAG -->
+  <rect x="45" y="1440" width="1510" height="590" class="section"/>
+  <text x="70" y="1480" class="section-title">4. Pipeline RAG et stockage</text>
+
+  <rect x="85" y="1520" width="300" height="105" class="node blue"/>
+  <text x="110" y="1555" class="node-title">Advanced Search</text>
+  <text x="110" y="1583" class="node-text">Query Fusion</text>
+  <text x="110" y="1609" class="file">search_advanced</text>
+
+  <rect x="455" y="1510" width="300" height="90" class="node purple"/>
+  <text x="480" y="1545" class="node-title">Dense Search</text>
+  <text x="480" y="1574" class="node-text">BGE-M3 + Qdrant</text>
+
+  <rect x="455" y="1625" width="300" height="90" class="node amber"/>
+  <text x="480" y="1660" class="node-title">Sparse Search</text>
+  <text x="480" y="1689" class="node-text">BM25 + mots-cles</text>
+
+  <rect x="825" y="1520" width="300" height="105" class="node purple"/>
+  <text x="850" y="1555" class="node-title">Fusion + Reranking</text>
+  <text x="850" y="1583" class="node-text">RRF + Jina reranker</text>
+  <text x="850" y="1609" class="node-text">cross-encoder multilingue</text>
+
+  <rect x="1195" y="1520" width="300" height="105" class="node green"/>
+  <text x="1220" y="1555" class="node-title">MMR</text>
+  <text x="1220" y="1583" class="node-text">Diversifie les passages</text>
+  <text x="1220" y="1609" class="node-text">et limite les doublons</text>
+
+  <path d="M385 1572 H425 V1555 H455" class="edge"/>
+  <path d="M385 1572 H425 V1670 H455" class="edge"/>
+  <path d="M755 1555 H825" class="edge"/>
+  <path d="M755 1670 H790 V1572 H825" class="edge"/>
+  <path d="M1125 1572 H1195" class="edge"/>
+
+  <rect x="85" y="1780" width="300" height="135" class="node"/>
+  <text x="110" y="1815" class="node-title">Rapports PDF</text>
+  <text x="110" y="1843" class="file">pipeline ingestion</text>
+  <text x="110" y="1870" class="node-text">Parsing, tables, chunks</text>
+  <text x="110" y="1896" class="node-text">et pages sources</text>
+
+  <rect x="455" y="1780" width="300" height="135" class="node purple"/>
+  <text x="480" y="1815" class="node-title">Extraction KPI / Vision</text>
+  <text x="480" y="1843" class="file">kpi_extraction.py</text>
+  <text x="480" y="1870" class="node-text">Texte + Qwen Vision</text>
+  <text x="480" y="1896" class="node-text">Validation citation-valeur</text>
+
+  <rect x="825" y="1780" width="300" height="135" class="node green"/>
+  <text x="850" y="1815" class="node-title">Base Django</text>
+  <text x="850" y="1843" class="node-text">Documents, chunks, KPI</text>
+  <text x="850" y="1870" class="node-text">MarketData et sources</text>
+
+  <rect x="1195" y="1780" width="300" height="135" class="node blue"/>
+  <text x="1220" y="1815" class="node-title">Qdrant</text>
+  <text x="1220" y="1843" class="node-text">Embeddings des passages</text>
+  <text x="1220" y="1870" class="node-text">Recherche semantique dense</text>
+
+  <path d="M385 1847 H455" class="edge"/>
+  <path d="M755 1847 H825" class="edge"/>
+  <path d="M755 1875 H1160 V1847 H1195" class="edge"/>
+
+  <!-- Supporting scripts -->
+  <rect x="1590" y="1440" width="965" height="590" class="section"/>
+  <text x="1615" y="1480" class="section-title">5. Scripts, agents, prompts et services supports</text>
+
+  <rect x="1630" y="1520" width="420" height="110" class="node amber"/>
+  <text x="1655" y="1555" class="node-title">Agents specialistes ReAct</text>
+  <text x="1655" y="1583" class="file">agents/specialists.py</text>
+  <text x="1655" y="1609" class="node-text">Financier + documentaire</text>
+
+  <rect x="2090" y="1520" width="420" height="110" class="node purple"/>
+  <text x="2115" y="1555" class="node-title">Prompts versionnes</text>
+  <text x="2115" y="1583" class="file">prompt_registry.py</text>
+  <text x="2115" y="1609" class="node-text">supervisor, planner, agents, commentary</text>
+
+  <rect x="1630" y="1670" width="420" height="110" class="node green"/>
+  <text x="1655" y="1705" class="node-title">Comparaison inter-rapports</text>
+  <text x="1655" y="1733" class="file">report_comparison.py</text>
+  <text x="1655" y="1759" class="node-text">Exercice N dans rapports N et N+1</text>
+
+  <rect x="2090" y="1670" width="420" height="110" class="node blue"/>
+  <text x="2115" y="1705" class="node-title">Scraping boursier</text>
+  <text x="2115" y="1733" class="file">scrape_market_data.py</text>
+  <text x="2115" y="1759" class="node-text">Mise a jour automatique MarketData</text>
+
+  <rect x="1630" y="1820" width="420" height="110" class="node dark"/>
+  <text x="1655" y="1855" class="dark-title">Modeles</text>
+  <text x="1655" y="1883" class="dark-text">GPT-4o-mini: raisonnement/synthese</text>
+  <text x="1655" y="1909" class="dark-text">Qwen/Ollama: fallback et vision</text>
+
+  <rect x="2090" y="1820" width="420" height="110" class="node red"/>
+  <text x="2115" y="1855" class="node-title">Observabilite</text>
+  <text x="2115" y="1883" class="node-text">timings, llm_calls, outils</text>
+  <text x="2115" y="1909" class="node-text">sources et decisions du verifier</text>
+
+  <text x="1300" y="2070" text-anchor="middle" class="small">Architecture actuelle: workflow rapide pour les demandes simples, StateGraph evidence-first pour les analyses complexes.</text>
+</svg>

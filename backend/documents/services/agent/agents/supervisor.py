@@ -20,6 +20,8 @@ Every run is journaled (AgentInteraction / ToolCall) for auditability, capturing
 which specialist the supervisor delegated to and in what order.
 """
 
+import logging
+import os
 import re
 
 from langchain_core.messages import AIMessage
@@ -29,6 +31,17 @@ from langgraph.prebuilt import create_react_agent
 
 from documents.services.agent import tools as t
 from documents.services.agent.analysis_workflow import run_analysis_workflow
+from documents.services.agent.comparative_analysis import (
+    should_use_comparative_workflow,
+)
+from documents.services.agent.multi_hop_workflow import (
+    run_multihop_workflow,
+    should_use_multihop,
+)
+from documents.services.agent.prompt_registry import get_prompt
+from documents.services.agent.state_graph_workflow import (
+    run_stategraph_multihop_workflow,
+)
 from documents.services.agent.agents.specialists import (
     MODEL,
     _llm,
@@ -39,6 +52,22 @@ from documents.services.agent.agents.specialists import (
 # Build each specialist once (they are stateless across questions) and reuse.
 _financial = None
 _document = None
+logger = logging.getLogger(__name__)
+USE_STATEGRAPH_MULTIHOP = os.environ.get(
+    "USE_STATEGRAPH_MULTIHOP", "true"
+).strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _run_relationship_workflow(question):
+    """Use the repaired StateGraph, with the legacy engine as a safe fallback."""
+    if USE_STATEGRAPH_MULTIHOP:
+        try:
+            result = run_stategraph_multihop_workflow(question)
+            if result:
+                return result
+        except Exception:
+            logger.exception("StateGraph multi-hop failed; using legacy workflow")
+    return run_multihop_workflow(question)
 
 
 def _financial_agent():
@@ -101,36 +130,7 @@ def chart_tool(chart_type: str, labels: list, values: list[float],
                         title=title, ylabel=ylabel, color=color, colors=colors)
 
 
-SUPERVISOR_PROMPT = """Tu es le superviseur d'une équipe d'analystes financiers du groupe HPS.
-Tu ne réponds JAMAIS toi-même à partir de tes connaissances : tu délègues à tes agents,
-puis tu synthétises leurs réponses pour l'utilisateur.
-
-Tes agents (tes outils) :
-- `financial_analyst` : toute donnée CHIFFRÉE (chiffre d'affaires, résultat, EBITDA,
-  actifs, capitaux propres, croissance, CAGR, ratios, comparaisons multi-années).
-- `document_analyst` : tout QUALITATIF (stratégie, risques, RSE/ESG, gouvernance,
-  faits marquants).
-- `chart_tool` : un graphique, UNIQUEMENT après avoir obtenu les chiffres via
-  `financial_analyst`.
-
-Méthode :
-1. Décompose la question. Si elle mêle chiffres ET qualitatif, appelle les DEUX agents.
-2. Délègue chaque sous-tâche à l'agent compétent, avec une consigne autonome et précise.
-3. Si un graphique est demandé et que le type de diagramme (barres/barres horizontales/
-   courbe/camembert/aire)
-   OU la couleur ne sont PAS précisés dans la question, NE GÉNÈRE PAS le graphique tout de
-   suite : récupère quand même les chiffres via `financial_analyst`, présente-les, et
-   termine en demandant simplement quel type et quelle couleur l'utilisateur souhaite
-   (un sélecteur cliquable s'affiche automatiquement côté interface — pas besoin de lister
-   les options en détail, une phrase courte suffit). Génère le graphique (appelle
-   `chart_tool`) seulement quand le type ET la couleur sont connus (précisés dans la
-   question, ou donnés dans un message précédent de la conversation) — récupère d'abord
-   les chiffres via `financial_analyst` si ce n'est pas déjà fait, puis appelle
-   `chart_tool` avec ces valeurs, ce type et cette couleur.
-4. Rédige la réponse finale en français : concise, structurée, en CONSERVANT les
-   chiffres et les sources (« source » + page) exactement tels que renvoyés par les
-   agents. N'invente aucun chiffre, ne recalcule rien à la main.
-Si les agents n'ont pas l'information, dis-le clairement."""
+SUPERVISOR_PROMPT = get_prompt("supervisor")
 
 
 def build_supervisor():
@@ -169,7 +169,18 @@ _DOCUMENT_KEYWORDS = re.compile(
     r"stratégi\w*|risqu\w*|\brse\b|\besg\b|gouvernance|environnement|durabilit\w*|"
     r"cybersécurité|faits marquants|commentaire de gestion|politique|"
     r"rapport\w*|document\w*|expansion|international\w*|développement|implantation\w*|marché\w*|"
+    r"power\s*card|innovation|recherche\s*(?:et|&)\s*d[ée]veloppement|\br\s*&\s*d\b|\bsaas\b|"
     r"\bstrategy\b|\brisk\w*\b|\besg\b|\bgovernance\b|\bsustainability\b",
+    re.IGNORECASE,
+)
+# These are concrete financial objects. Generic words such as "croissance",
+# "évolution" and "performance" are deliberately excluded: in
+# "stratégie de croissance" they describe the documentary topic, not a KPI.
+_FINANCIAL_CORE_KEYWORDS = re.compile(
+    r"chiffre d.affaires|\bca\b|résultat|revenu|ebitda|\bebit\b|actifs?|dettes?|passif|"
+    r"capitaux propres|ratio|marge|\broe\b|\broa\b|rentabilit\w*|cash.?flow|trésorerie|"
+    r"dividende|\bper\b|\bp/e\b|\beps\b|\bbeta\b|\bnet debt\b|"
+    r"indicateur\w*\s+financier|financial\s+(?:metric|indicator|performance)",
     re.IGNORECASE,
 )
 # Naming a chart TYPE ("camembert", "courbe") implies wanting a chart just as
@@ -321,9 +332,29 @@ class SmartRouter:
         wants_chart = bool(_CHART_KEYWORDS.search(question))
         is_financial = bool(_FINANCIAL_KEYWORDS.search(question))
         is_document = bool(_DOCUMENT_KEYWORDS.search(question))
+        # A qualitative phrase such as "stratégie de croissance" must stay
+        # documentary. Only a concrete KPI/financial object makes it mixed.
+        if is_document and not _FINANCIAL_CORE_KEYWORDS.search(question):
+            is_financial = False
 
-        # Charts are the ONLY thing that genuinely needs the full supervisor:
-        # chart_tool isn't wired to either specialist, and the supervisor's
+        # Relationship questions need several independent pieces of evidence.
+        # Plan them explicitly, execute their retrieval steps concurrently, and
+        # use one final synthesis instead of asking a ReAct agent to improvise
+        # the whole chain. Chart composition remains on the existing path.
+        if should_use_multihop(question) or should_use_comparative_workflow(question):
+            multi_hop = _run_relationship_workflow(question)
+            if multi_hop:
+                return {
+                    "messages": list(input_dict["messages"]) + [AIMessage(content=multi_hop["answer"])],
+                    "sources": multi_hop["sources"],
+                    "tools": multi_hop["tools"],
+                    "workflow": multi_hop["workflow"],
+                    "series": multi_hop.get("series"),
+                    "chart_choice_needed": multi_hop.get("chart_choice_needed", False),
+                }
+
+        # Remaining non-multi-hop charts need the full supervisor: chart_tool
+        # isn't wired to either specialist, and the supervisor's
         # financial_analyst/document_analyst wrapper tools collapse each
         # specialist's answer down to plain text (`-> str`), which silently
         # drops the structured {document_id, page, quote} sources the

@@ -2,12 +2,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { fetchDashboard } from '../api.js'
 import './HomePage.css'
 
-const AGENTS = [
-  { id: 'multi', label: 'Multi-agent (superviseur)' },
-  { id: 'financial', label: 'Agent financier' },
-  { id: 'single', label: 'Agent unique (baseline)' },
-]
-
 const FALLBACK_REVENUE = [
   { year: 2020, value: 674_100_000 },
   { year: 2021, value: 796_700_000 },
@@ -39,14 +33,14 @@ const SUGGESTIONS = [
   },
 ]
 
-const REVENUE_COLORS = ['#ff4d16', '#ff6415', '#ffc30f', '#ff9f0a', '#ff2d36']
+const REVENUE_COLORS = ['#8b5cf6', '#7657ed', '#6570f0', '#5089f4', '#3b9df3']
 const SOURCE_USAGE_FALLBACK = [
   { label: 'Rapports annuels', value: 8 },
   { label: 'Rapports semestriels', value: 2 },
   { label: 'Rapports ESG', value: 1 },
   { label: 'Communiqués', value: 1 },
 ]
-const DONUT_COLORS = ['#ff2d36', '#ff7808', '#ffc30f', '#f6c77c', '#9aa1ab']
+const DONUT_COLORS = ['#7047eb', '#4f7df1', '#3ba4f4', '#8b5cf6', '#9aa1b2']
 
 function formatMad(value) {
   if (value == null) return '1 245,00'
@@ -104,30 +98,13 @@ function Icon({ name }) {
   return null
 }
 
-function ThemeMenu() {
-  const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || 'light')
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme
-    try { localStorage.setItem('hps-theme', theme) } catch { /* ignored */ }
-  }, [theme])
-
+function ThemeMenu({ theme, setTheme }) {
   return (
     <label className="dash-select dash-select--theme">
       <span className="theme-glyph" aria-hidden="true">{theme === 'dark' ? '☾' : '☼'}</span>
       <select value={theme} onChange={(e) => setTheme(e.target.value)} aria-label="Theme">
         <option value="light">Theme clair</option>
         <option value="dark">Sombre</option>
-      </select>
-    </label>
-  )
-}
-
-function AgentMenu({ agent, setAgent }) {
-  return (
-    <label className="dash-select dash-select--agent">
-      <span className="agent-pill" aria-hidden="true">AI</span>
-      <select value={agent} onChange={(e) => setAgent(e.target.value)} aria-label="Agent">
-        {AGENTS.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
       </select>
     </label>
   )
@@ -153,7 +130,7 @@ function Sparkline({ points }) {
   )
 }
 
-function QuestionBox({ agent, setAgent, onAskQuestion, onNavigate }) {
+function QuestionBox({ onAskQuestion, onNavigate }) {
   const [question, setQuestion] = useState('')
 
   function submit() {
@@ -174,9 +151,6 @@ function QuestionBox({ agent, setAgent, onAskQuestion, onNavigate }) {
         rows={2}
       />
       <div className="dash-question-actions">
-        <select value={agent} onChange={(e) => setAgent(e.target.value)}>
-          {AGENTS.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
-        </select>
         <button onClick={submit}>
           Demander
           <span aria-hidden="true">→</span>
@@ -213,7 +187,7 @@ function RevenueChart({ series, onAskQuestion }) {
                 className="bar-fill"
                 style={{
                   height: `${Math.max((item.value / max) * 86, 8)}%`,
-                  background: `linear-gradient(180deg, ${REVENUE_COLORS[i]} 0%, #d71822 100%)`,
+                  background: REVENUE_COLORS[i],
                 }}
               />
               <em>{item.year}</em>
@@ -335,10 +309,9 @@ function Sources({ sources, onNavigate }) {
   )
 }
 
-export default function HomePage({ onAskQuestion, onNavigate }) {
+export default function HomePage({ onAskQuestion, onNavigate, theme, setTheme }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
-  const [agent, setAgent] = useState('multi')
 
   useEffect(() => {
     fetchDashboard().then(setData).catch((e) => setError(e.message))
@@ -365,8 +338,7 @@ export default function HomePage({ onAskQuestion, onNavigate }) {
           </div>
           <div className="right-rail">
             <div className="top-controls">
-              <ThemeMenu />
-              <AgentMenu agent={agent} setAgent={setAgent} />
+              <ThemeMenu theme={theme} setTheme={setTheme} />
             </div>
             <section className="market-card">
               <div className="market-copy">
@@ -383,7 +355,7 @@ export default function HomePage({ onAskQuestion, onNavigate }) {
           </div>
         </div>
 
-        <QuestionBox agent={agent} setAgent={setAgent} onAskQuestion={onAskQuestion} onNavigate={onNavigate} />
+        <QuestionBox onAskQuestion={onAskQuestion} onNavigate={onNavigate} />
 
         <section className="suggestion-grid">
           {SUGGESTIONS.map((item) => (

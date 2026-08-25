@@ -1,0 +1,61 @@
+[
+  {
+    "case": "altman",
+    "status": 200,
+    "seconds": 2.461,
+    "intent": "valuation_analysis",
+    "workflow": "valuation_workflow",
+    "runtime_workflow": null,
+    "tools": [
+      "valuation_tool"
+    ],
+    "chart_choice_needed": false,
+    "sources": 0,
+    "answer": "**Valorisation et solidité financière de HPS :**\n\n- Score Altman Z : **3,47**\n- Exercice de référence : **2024**\n- Zone : **sécurité**\n\nFormule appliquée aux entreprises cotées : `1,2 x fonds de roulement/actifs + 1,4 x réserves/actifs + 3,3 x EBIT/actifs + 0,6 x capitalisation/dettes totales + ventes/actifs`.\n\nCalculé sur les données bilancielles de 2024 avec la capitalisation boursière actuelle.\n\nCapitalisation utilisée : **4,73 Md MAD**, récupérée le `2026-08-12T07:06:42.002542+00:00`."
+  },
+  {
+    "case": "revenue_chart",
+    "status": 200,
+    "seconds": 0.097,
+    "intent": "chart_generation",
+    "workflow": "chart_workflow",
+    "runtime_workflow": null,
+    "tools": [
+      "chart_tool"
+    ],
+    "chart_choice_needed": false,
+    "sources": 5,
+    "answer": "Voici le graphique de Chiffre d'affaires (MAD) :\n\n![Graphique](/api/chart-image/chart_9c056dfa.png)"
+  },
+  {
+    "case": "innovation_margin",
+    "status": 200,
+    "seconds": 47.465,
+    "intent": "multi_hop_analysis",
+    "workflow": "stategraph_multi_hop",
+    "runtime_workflow": "stategraph_multi_hop",
+    "tools": [
+      "multi_hop_planner",
+      "financial_series_tool",
+      "retriever_tool",
+      "retriever_tool"
+    ],
+    "chart_choice_needed": false,
+    "sources": 10,
+    "answer": "L'analyse des liens entre PowerCARD, la recherche et développement (R&D) et la marge opérationnelle entre 2021 et 2025 révèle plusieurs éléments clés.\n\n### Évolution de la marge opérationnelle\n\n1. **Marge opérationnelle 2022** : 16,23 % (Rapport Annuel 2022, p. 34).\n2. **Marge opérationnelle 2023** : 16,48 % (Rapport Annuel 2023, p. 39).\n3. **Marge opérationnelle 2024** : 12,75 % (Rapport Annuel 2024, p. 70).\n4. **Marge opérationnelle 2025** : 14,88 % (Rapport Annuel 2025, p. 58).\n\nOn observe une légère augmentation de la marge opérationnelle de 2022 à 2023, suivie d'une baisse significative en 2024, avant une reprise en 2025. Cette fluctuation pourrait être liée à divers facteurs, y compris les investissements en R&D.\n\n### Investissements en R&D\n\n- **2021** : Les efforts en R&D ont été intensifiés, avec un budget de 57,2 M MAD, en hausse de 17,7 % par rapport au premier semestre 2020 (Rapport Semestriel 2021, p. 34). Cela a entraîné une augmentation des charges d'exploitation, mais a également permis le lancement de PowerCARD V4.\n  \n- **2023** : Les investissements en R&D ont atteint 676 M MAD, représentant 12,2 % des revenus (Rapport Annuel 2023, p. 11). Cela a permis de consacrer 285 000 jours-homme à la R&D, ce qui pourrait avoir contribué à la légère augmentation de la marge opérationnelle.\n\n- **2024** : Les dépenses en R&D ont continué d'augmenter, atteignant 156 M MAD, soit une hausse de 7,3 % par rapport à l'année précédente (Rapport Annuel 2024, p. 58). Cette augmentation est attribuée aux efforts pour améliorer la fonctionnalité de PowerCARD V4, ce qui pourrait expliquer la baisse de la marge opérationnelle, suggérant que les coûts de développement ont eu un impact sur la rentabilité.\n\n- **2025** : Au premier semestre, les investissements en R&D ont diminué à 70,3 M MAD, soit une baisse de 12,9 % par rapport à 2024, indiquant un retour à un niveau normatif après des efforts soutenus (Rapport Semestriel 2025, p. 8). Cela pourrait avoir contribué à la reprise de la marge opérationnelle en 2025.\n\n### Déductions\n\nIl est raisonnable de déduire que les fluctuations de la marge opérationnelle entre 2022 et 2025 sont en partie influencées par les investissements en R&D, notamment ceux liés à PowerCARD. Les efforts soutenus en R&D ont permis des avancées technologiques, mais ont également entraîné des coûts qui ont impacté la rentabilité à court terme. La baisse des investissements en R&D en 2025 pourrait avoir permis une amélioration de la marge opérationnelle, suggérant un équilibre entre innovation et rentabilité. \n\nCependant, les preuves ne permettent pas de conclure de manière définitive sur la causalité entre les investissements en R&D et les variations de la marge opérationnelle, car d'autres facteurs externes pourraient également jouer un rôle."
+  },
+  {
+    "case": "roe_chart",
+    "status": 200,
+    "seconds": 0.078,
+    "intent": "chart_generation",
+    "workflow": "chart_workflow",
+    "runtime_workflow": null,
+    "tools": [
+      "chart_tool"
+    ],
+    "chart_choice_needed": false,
+    "sources": 3,
+    "answer": "Voici le graphique de ROE (%) :\n\n![Graphique](/api/chart-image/chart_7a237b63.png)"
+  }
+]

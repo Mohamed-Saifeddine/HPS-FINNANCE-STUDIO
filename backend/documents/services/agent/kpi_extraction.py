@@ -17,9 +17,11 @@ from langchain_core.runnables import RunnableLambda
 from langchain_ollama import ChatOllama
 from pydantic import BaseModel, ValidationError
 from typing import Literal, Optional
+from documents.services.agent.prompt_registry import get_prompt
+from documents.services.ollama_config import get_ollama_base_url
 
 MODEL = "qwen3.5:9b"
-OLLAMA_BASE_URL = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434")
+OLLAMA_BASE_URL = get_ollama_base_url()
 
 CANONICAL_METRICS = ["revenue", "net_income", "ebitda", "ebit", "depreciation_amortization",
                      "assets", "liabilities", "equity", "cash_flow"]
@@ -41,50 +43,7 @@ class KPIExtraction(BaseModel):
     kpis: list[ExtractedKPI]
 
 
-_PROMPT = ChatPromptTemplate.from_template(
-    """Tu es un analyste financier. Voici des extraits des états financiers de HPS pour l'exercice {year} :
-
-{context}
-
-Extrais UNIQUEMENT les indicateurs financiers présents et certains, pour l'exercice {year}.
-Privilégie STRICTEMENT les valeurs CONSOLIDÉES (groupe) quand elles existent.
-
-Contraintes STRICTES :
-- metric ∈ {metrics} (utilise exactement ces clés anglaises).
-- value : nombre entier en MAD, sans espaces ni symboles.
-- scope : "consolidated" ou "parent" (jamais autre chose).
-- quote : la phrase/ligne EXACTE des extraits qui contient littéralement ce nombre.
-- N'invente rien. Si un indicateur n'est pas clairement présent, ne l'inclus pas.
-- ATTENTION pour "liabilities" : "Total Passif" désigne le total du bilan (Passif =
-  Capitaux propres + Dettes), donc il est numériquement ÉGAL à "Total Actif" — ce N'EST
-  PAS "liabilities". N'extrais "liabilities" QUE depuis une ligne qui exclut explicitement
-  les capitaux propres : "Total des dettes", "Dettes totales", "Dettes financières",
-  "Passif exigible". Si seul "Total Passif" est présent et qu'aucune ligne de dettes
-  distincte n'apparaît, N'INCLUS PAS "liabilities" pour cet exercice.
-- DEUXIÈME PIÈGE pour "liabilities" (confusion réelle observée) : "Réserves consolidées"
-  est une ligne des CAPITAUX PROPRES (dans le détail du poste "Capitaux propres" du bilan
-  Passif), PAS une dette. Ne confonds JAMAIS "Réserves consolidées" avec "liabilities"
-  même si elle apparaît juste au-dessus ou en dessous d'une vraie ligne de dettes dans le
-  tableau — vérifie que le libellé exact de la ligne contient bien "dette"/"emprunt", pas
-  "réserve"/"capitaux propres"/"résultat".
-- ATTENTION pour "ebitda" : chez HPS, l'EBITDA n'apparaît PAS dans le compte de résultat
-  mais dans les commentaires de gestion / faits marquants — cherche des formulations comme
-  "EBITDA de X MMAD", "EBITDA MAD Xm", "EBITDA normalisé de X", "reported EBITDA", parfois
-  en anglais mélangé au français. Prends la valeur consolidée du groupe pour l'exercice
-  {year} exact (pas une variation en %, la valeur absolue en MAD). Cette valeur n'est
-  disponible que pour certains exercices récents — c'est normal si tu ne la trouves pas.
-- "ebit" = ligne "Résultat d'exploitation" / "Operating profit" du compte de résultat
-  (PAS "Résultat courant", ni "Résultat net").
-- "depreciation_amortization" = ligne "Dotations d'exploitation" / "Dotations aux
-  amortissements" du compte de résultat (charge, prends la valeur en positif). Ces deux
-  dernières lignes sont dans le tableau structuré du compte de résultat, contrairement à
-  l'EBITDA — privilégie-les, elles permettent de recalculer l'EBITDA de façon fiable
-  (EBITDA = Résultat d'exploitation + Dotations d'exploitation) même les années où
-  l'EBITDA n'est pas communiqué explicitement.
-
-Réponds UNIQUEMENT en JSON strict :
-{{"kpis": [{{"metric": "...", "value": 123, "scope": "consolidated", "quote": "...", "page": 12}}]}}"""
-)
+_PROMPT = ChatPromptTemplate.from_template(get_prompt("kpi_extraction"))
 
 
 def _parse(message):

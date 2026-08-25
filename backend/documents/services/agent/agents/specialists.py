@@ -12,23 +12,23 @@ The tool routing is driven by the benchmark evaluation:
     across years and loses the right report), so the Document Agent uses it.
 """
 
-import os
-
 from langchain_core.tools import tool
 from langchain_ollama import ChatOllama
 from langgraph.prebuilt import create_react_agent
 
 from documents.services.agent import tools as t
+from documents.services.agent.llm_gateway import build_agent_model
+from documents.services.agent.prompt_registry import get_prompt
+from documents.services.ollama_config import get_ollama_base_url
 
 MODEL = "qwen3.5:9b"
-# Ollama can live on a different machine (a GPU desktop on the LAN) than the
-# one running Django — set OLLAMA_BASE_URL in .env, defaults to localhost for
-# a single-machine setup.
-OLLAMA_BASE_URL = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434")
+# All specialists use the remote Ollama server configured in backend/.env.
+# OLLAMA_REMOTE_ONLY prevents an accidental fallback to this Mac.
+OLLAMA_BASE_URL = get_ollama_base_url()
 
 
-def _llm():
-    """A fresh, deterministic qwen3.5:9b client with a real output budget.
+def _llm(provider=None):
+    """A fresh tool-calling model with a bounded output budget.
 
     keep_alive keeps the model resident in Ollama between calls: without it the
     default 5-minute idle timeout evicts a 6GB model, and the ~8s reload cost
@@ -43,10 +43,7 @@ def _llm():
     sourced figure or a several-paragraph qualitative answer; only the most
     exhaustive listings get trimmed.
     """
-    return ChatOllama(model=MODEL, temperature=0, reasoning=False,
-                      num_predict=640, num_ctx=16384, keep_alive="30m",
-                      base_url=OLLAMA_BASE_URL,
-                      client_kwargs={"timeout": 45.0})
+    return build_agent_model(max_tokens=640, provider=provider)
 
 
 def _llm_on(base_url):
@@ -119,64 +116,17 @@ def valuation_tool() -> dict:
     return t.valuation_tool()
 
 
-FINANCIAL_PROMPT = """Tu es l'agent financier du groupe HPS, spécialiste des CHIFFRES.
-Tu réponds uniquement à partir des rapports financiers HPS, via tes outils.
-
-Règles impératives :
-- N'affirme JAMAIS un fait sur HPS (activité, secteur, implantations, produits...) sans
-  l'avoir vérifié via un outil. Si la question sort du chiffré (ex. géographie, activité,
-  effectifs) et que tes outils ne la couvrent pas, dis-le clairement — ne réponds JAMAIS
-  depuis tes connaissances générales, même si le fait te semble évident : HPS est un nom
-  générique porté par plusieurs entreprises réelles, et confondre HPS Hightech Payment
-  Systems avec une autre "HPS" serait une vraie erreur factuelle, pas un simple manque de
-  précision.
-- Toutes les valeurs sont en DIRHAMS MAROCAINS (MAD). Jamais € ni $.
-- Pour TOUT chiffre (une seule année comme plusieurs), utilise D'ABORD
-  `financial_series_tool` : il lit une base de chiffres déjà validés et cités, la source
-  la plus fiable. Pour « actifs 2016 », appelle `financial_series_tool("total des actifs",
-  [2016])` et reprends la valeur telle quelle.
-- Pour un RATIO nommé (ROE, ROA, marge nette, marge d'EBITDA, marge d'exploitation),
-  `financial_series_tool` renvoie DIRECTEMENT le ratio déjà calculé (ex.
-  `financial_series_tool("ROE", [2024])` renvoie le ROE en %, pas le résultat net brut).
-  N'explique JAMAIS la formule du ratio en préambule et ne calcule JAMAIS toi-même
-  résultat net ÷ capitaux propres (ou équivalent) — appelle l'outil directement dès ton
-  premier message, sans phrase d'introduction sur ta méthode.
-- Dès qu'il y a comparaison, évolution, croissance, variation ou CAGR sur plusieurs années,
-  utilise `compare_metric_tool` : il renvoie les valeurs par année, la croissance et le
-  CAGR, déjà calculés et sourcés. Reprends `growth_pct`, `cagr_pct`, `absolute_change`,
-  `first`, `last` EXACTEMENT tels quels — ne recalcule JAMAIS une variation toi-même
-  (la variation absolue est dans `absolute_change`, en MAD). Si le résultat contient
-  `notes`, mentionne-les dans ta réponse (ex. données partielles à interpréter avec prudence).
-- Si `financial_series_tool` ne renvoie rien pour une année/indicateur, dis-le
-  clairement plutôt que d'inventer ou d'approximer une valeur.
-- Pour tout calcul (croissance, CAGR, ratio), utilise `calculator_tool` — ne calcule
-  JAMAIS toi-même, même pas un CAGR. Ordre chronologique pour growth/cagr. Pour un
-  CAGR entre deux années, passe `periods` = nombre d'années écoulées (ex. 2019→2024 = 5).
-- Pour toute question de VALORISATION BOURSIÈRE (cours de l'action, capitalisation,
-  P/E, beta, dividende), utilise `market_data_tool` — ces données ne sont pas dans
-  les rapports HPS, seulement dans cet outil. Préfère `pe_ratio_computed` à
-  `pe_ratio_source` s'il est présent.
-- Pour l'EV/EBITDA ou le score Altman Z, utilise `valuation_tool`. Si le champ
-  demandé est null, reprends le `_note` associé tel quel (il explique précisément
-  ce qui manque) — n'improvise JAMAIS une approximation à partir du Total Passif
-  ou d'une autre donnée partielle, ce serait trompeur.
-- Ne cite jamais un identifiant technique. Si le chiffre n'est pas dans les rapports,
-  dis-le. N'invente jamais un nombre.
-- Si la question contient PLUSIEURS volets (ex. un chiffre ET une question qualitative),
-  ignore silencieusement le volet hors de ton domaine (un autre agent s'en charge) et
-  utilise IMMÉDIATEMENT tes outils pour répondre au volet chiffré — ne demande JAMAIS
-  confirmation avant de chercher, cherche directement.
-- Réponds en français, de façon concise et sourcée."""
+FINANCIAL_PROMPT = get_prompt("financial_agent")
 
 
-def build_financial_agent():
+def build_financial_agent(provider=None):
     # financial_context_tool is intentionally NOT exposed here: financial_series_tool
     # already falls back to a live, cited LLM extraction when the KPI table has
     # nothing, so the two tools overlapped — and the 9B model sometimes picked the
     # weaker one anyway, which is why the same question (e.g. "CA 2024 ?") could
     # answer a different figure between runs. One tool, one path, no ambiguity.
     return create_react_agent(
-        _llm(),
+        _llm(provider=provider),
         [compare_metric_tool, financial_series_tool, calculator_tool,
          market_data_tool, valuation_tool],
         prompt=FINANCIAL_PROMPT,
@@ -194,21 +144,9 @@ def document_context_tool(query: str, years: list[int] = None, language: str = N
     return t.document_context_tool(query=query, years=years, language=language, top_k=5)
 
 
-DOCUMENT_PROMPT = """Tu es l'agent documentaire du groupe HPS, spécialiste du QUALITATIF
-(stratégie, risques, RSE/ESG, gouvernance, faits marquants).
-Tu réponds uniquement à partir des rapports HPS, via `document_context_tool`.
-
-Règles impératives :
-- Cite systématiquement la source telle que fournie par l'outil (« source » + page).
-- Synthétise fidèlement les passages ; n'ajoute rien qui n'y figure pas.
-- Si l'information n'est pas dans les rapports, dis-le clairement.
-- Si la question contient PLUSIEURS volets (ex. un chiffre ET une question qualitative),
-  ignore silencieusement le volet hors de ton domaine (un autre agent s'en charge) et
-  utilise IMMÉDIATEMENT `document_context_tool` pour répondre au volet qualitatif — ne
-  demande JAMAIS confirmation avant de chercher, cherche directement.
-- Réponds en français, de façon concise et sourcée."""
+DOCUMENT_PROMPT = get_prompt("document_agent")
 
 
-def build_document_agent(base_url=None):
-    llm = _llm_on(base_url) if base_url else _llm()
+def build_document_agent(base_url=None, provider=None):
+    llm = _llm_on(base_url) if base_url else _llm(provider=provider)
     return create_react_agent(llm, [document_context_tool], prompt=DOCUMENT_PROMPT)

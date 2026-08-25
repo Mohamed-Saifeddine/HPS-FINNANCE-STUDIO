@@ -7,6 +7,7 @@ import { fetchConversationDetail, fetchConversations } from './api.js'
 
 export default function App() {
   const [view, setView] = useState('home') // 'home' | 'chat' | 'documents'
+  const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || 'light')
   const [conversations, setConversations] = useState([])
   const [activeConversationId, setActiveConversationId] = useState(null)
   // Bumped on every "load this conversation" / "new conversation" action so
@@ -29,6 +30,11 @@ export default function App() {
   }, [])
 
   useEffect(() => { refreshConversations() }, [refreshConversations])
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    try { localStorage.setItem('hps-theme', theme) } catch { /* ignored */ }
+  }, [theme])
 
   function startNewConversation() {
     setActiveConversationId(null)
@@ -75,7 +81,7 @@ export default function App() {
           the wrapper keeps ChatPage's own root as the real CSS Grid item, so
           the two-column .app layout is unaffected. */}
       <div style={{ display: view === 'home' ? 'contents' : 'none' }}>
-        <HomePage onAskQuestion={askFromHome} onNavigate={setView} />
+        <HomePage onAskQuestion={askFromHome} onNavigate={setView} theme={theme} setTheme={setTheme} />
       </div>
       <div style={{ display: view === 'chat' ? 'contents' : 'none' }}>
         <ChatPage
@@ -85,10 +91,12 @@ export default function App() {
           prefill={chatPrefill}
           onConversationStarted={handleConversationStarted}
           onTurnCompleted={refreshConversations}
+          theme={theme}
+          setTheme={setTheme}
         />
       </div>
       <div style={{ display: view === 'documents' ? 'contents' : 'none' }}>
-        <DocumentsPage />
+        <DocumentsPage theme={theme} setTheme={setTheme} />
       </div>
     </div>
   )

@@ -22,12 +22,14 @@ from documents.management.commands.backfill_metric import METRIC_SPEC
 from documents.management.commands.clean_kpis import BANDS
 from documents.models import Document, FinancialMetric
 from documents.services.agent.kpi_extraction import quote_confirms_value
+from documents.services.agent.prompt_registry import render_prompt
 from documents.services.agent.tools import _FINANCIAL_SECTIONS
 from documents.services.retrieval import HybridRetriever
+from documents.services.ollama_config import get_ollama_base_url
 
 
 MODEL = "qwen2.5vl:7b"
-OLLAMA_BASE_URL = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434").rstrip("/")
+OLLAMA_BASE_URL = get_ollama_base_url()
 VISION_URL = f"{OLLAMA_BASE_URL}/api/chat"
 
 RAW_METRICS = [
@@ -105,27 +107,14 @@ def _clean_json(content):
 
 
 def _vision_extract(image_b64, metric, year, page, description, text_hint):
-    prompt = f"""Lis l'image de la page {page} du rapport annuel HPS {year}.
-Extrais uniquement l'indicateur financier `{metric}` pour l'exercice {year},
-au niveau consolidé du groupe HPS.
-
-Définition exacte : {description}
-
-Règles strictes :
-- prends uniquement la ligne qui porte explicitement ce concept ;
-- ne prends pas une sous-ligne, une variation en pourcentage, une autre année,
-  une filiale, des comptes sociaux ou une valeur comparative ;
-- pour un tableau avec plusieurs colonnes, prends la valeur de l'exercice {year}
-  et la colonne Net/Total appropriée, pas Gross ou une colonne précédente ;
-- si la ligne ou la valeur n'est pas lisible avec certitude, retourne value_mad null ;
-- la citation doit être une ligne exacte visible contenant le nombre retourné.
-
-Indice texte de cette même page, à vérifier dans l'image :
-{text_hint[:700]}
-
-Réponds uniquement avec ce JSON, sans Markdown :
-{{"metric":"{metric}","year":{year},"value_mad":123,"unit":"MAD",
-"page":{page},"quote":"ligne exacte visible","confidence":"high|medium|low"}}"""
+    prompt = render_prompt(
+        "vision_metric_extraction",
+        PAGE=page,
+        YEAR=year,
+        METRIC=metric,
+        DESCRIPTION=description,
+        TEXT_HINT=text_hint[:700],
+    )
     try:
         response = requests.post(
             VISION_URL,

@@ -137,6 +137,12 @@ class Command(BaseCommand):
         sep = " - " if metric in ("net_debt", "working_capital") else (
             " + " if metric == "ebitda" else " ÷ ")
         note = sep.join(f"{s.metric_name}={float(s.value):,.0f}" for s in sources)
+        # A computed ratio is not printed as a standalone line in the report,
+        # but it must still point to the page containing the validated inputs.
+        # Without this inheritance, ROE/ROA/margin answers had no clickable
+        # source preview even though their underlying figures were cited.
+        source_page = next((s.page_reference for s in sources if s.page_reference), None)
+        source_quotes = [s.source_text for s in sources if s.source_text]
         FinancialMetric.objects.update_or_create(
             document=document, metric_name=metric, year=year,
             defaults={
@@ -145,6 +151,7 @@ class Command(BaseCommand):
                 "scope": FinancialMetric.Scope.CONSOLIDATED,
                 "extraction_method": Method.COMPUTED,
                 "reliable": True,
-                "source_text": f"calculé : {note}",
+                "page_reference": source_page,
+                "source_text": f"calculé : {note}; sources d'entrée : {' | '.join(source_quotes)}",
             },
         )

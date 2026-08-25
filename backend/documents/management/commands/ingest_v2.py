@@ -30,8 +30,9 @@ from qdrant_client.models import (
 )
 
 from documents.models import Document
+from documents.services.ollama_config import get_ollama_base_url
 
-OLLAMA_URL = "http://localhost:11434/api/embed"
+OLLAMA_URL = f"{get_ollama_base_url()}/api/embed"
 DENSE_MODEL = "bge-m3"
 COLLECTION = "report_chunks_v2"
 MAX_NARRATIVE_CHARS = 1600  # flush a narrative buffer past this size

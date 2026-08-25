@@ -19,12 +19,14 @@ from django.core.management.base import BaseCommand
 from documents.management.commands.backfill_metric import METRIC_SPEC
 from documents.models import Document, FinancialMetric
 from documents.services.agent.kpi_extraction import quote_confirms_value
+from documents.services.agent.prompt_registry import render_prompt
 from documents.services.retrieval import HybridRetriever
 from documents.services.agent.tools import _FINANCIAL_SECTIONS
+from documents.services.ollama_config import get_ollama_base_url
 
 
 MODEL = "qwen2.5vl:7b"
-OLLAMA_BASE_URL = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434").rstrip("/")
+OLLAMA_BASE_URL = get_ollama_base_url()
 VISION_URL = f"{OLLAMA_BASE_URL}/api/chat"
 
 _ASSETS_LABEL = re.compile(
@@ -79,24 +81,12 @@ def _focus_assets_image(image_b64):
 
 def _vision_extract(image_b64, year, page, text_hint, focused=False):
     table_hint = "" if focused else text_hint[:800]
-    prompt = f"""Lis l'image de la page {page} du rapport annuel HPS {year}.
-Extrais uniquement le TOTAL DES ACTIFS CONSOLIDES du groupe pour l'exercice {year}.
-Ne prends jamais l'actif circulant, le total du passif, les comptes sociaux,
-une filiale, ni la colonne d'une autre année.
-Si le bilan contient plusieurs colonnes pour {year} (par exemple Gross,
-Amortisation & Provisions et Net), prends la colonne Net de l'exercice {year}.
-Ne prends pas Gross, le montant des amortissements, ni la colonne comparative
-d'une année précédente.
-
-Indice texte de la même page (à vérifier visuellement, ne pas inventer) :
-{table_hint}
-
-La citation doit être une ligne exactement visible dans le tableau et contenir
-le nombre retourné. Si tu ne peux pas lire une citation exacte, utilise une
-citation vide et confidence low.
-Réponds uniquement avec cet objet JSON, sans Markdown :
-{{"metric":"assets","year":{year},"value_mad":123,"unit":"MAD",
-"page":{page},"quote":"ligne exacte visible","confidence":"high|medium|low"}}"""
+    prompt = render_prompt(
+        "vision_assets_extraction",
+        PAGE=page,
+        YEAR=year,
+        TEXT_HINT=table_hint,
+    )
     try:
         response = requests.post(
             VISION_URL,
