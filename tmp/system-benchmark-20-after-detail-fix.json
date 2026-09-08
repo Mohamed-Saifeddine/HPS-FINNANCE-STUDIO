@@ -1,0 +1,476 @@
+[
+  {
+    "case": "revenue_2024",
+    "question": "Quel était le chiffre d'affaires de HPS en 2024 ?",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "kpi_lookup",
+    "workflow": "financial_workflow",
+    "tools": [
+      "financial_series_tool"
+    ],
+    "wall_seconds": 0.017,
+    "reported_seconds": 0.0,
+    "answer_characters": 107,
+    "source_count": 1,
+    "answer": "Le chiffre d'affaires de HPS en 2024 était de **1 204,3 M MAD**, selon le **Rapport Annuel 2024, page 70**."
+  },
+  {
+    "case": "net_income_2024",
+    "question": "Quel était le résultat net de HPS en 2024 ?",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "kpi_lookup",
+    "workflow": "financial_workflow",
+    "tools": [
+      "financial_series_tool"
+    ],
+    "wall_seconds": 0.005,
+    "reported_seconds": 0.0,
+    "answer_characters": 98,
+    "source_count": 1,
+    "answer": "Le résultat net de HPS en 2024 était de **75,3 M MAD**, selon le **Rapport Annuel 2024, page 97**."
+  },
+  {
+    "case": "ebitda_2023",
+    "question": "Donne l'EBITDA de HPS en 2023 avec sa source.",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "kpi_lookup",
+    "workflow": "financial_workflow",
+    "tools": [
+      "financial_series_tool"
+    ],
+    "wall_seconds": 0.004,
+    "reported_seconds": 0.0,
+    "answer_characters": 93,
+    "source_count": 1,
+    "answer": "Le EBITDA de HPS en 2023 était de **234,7 M MAD**, selon le **Rapport Annuel 2023, page 39**."
+  },
+  {
+    "case": "roe_2024",
+    "question": "Quel était le ROE de HPS en 2024 ?",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "kpi_lookup",
+    "workflow": "financial_workflow",
+    "tools": [
+      "financial_series_tool"
+    ],
+    "wall_seconds": 0.004,
+    "reported_seconds": 0.0,
+    "answer_characters": 84,
+    "source_count": 1,
+    "answer": "Le ROE de HPS en 2024 était de **9,7 %**, selon le **Rapport Annuel 2024, page 70**."
+  },
+  {
+    "case": "roa_2024",
+    "question": "Quel était le ROA de HPS en 2024 ?",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "kpi_lookup",
+    "workflow": "financial_workflow",
+    "tools": [
+      "financial_series_tool"
+    ],
+    "wall_seconds": 0.004,
+    "reported_seconds": 0.0,
+    "answer_characters": 84,
+    "source_count": 1,
+    "answer": "Le ROA de HPS en 2024 était de **3,4 %**, selon le **Rapport Annuel 2024, page 70**."
+  },
+  {
+    "case": "net_margin_2024",
+    "question": "Quelle était la marge nette de HPS en 2024 ?",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "kpi_lookup",
+    "workflow": "financial_workflow",
+    "tools": [
+      "financial_series_tool"
+    ],
+    "wall_seconds": 0.004,
+    "reported_seconds": 0.0,
+    "answer_characters": 92,
+    "source_count": 1,
+    "answer": "La marge nette de HPS en 2024 était de **6,2 %**, selon le **Rapport Annuel 2024, page 70**."
+  },
+  {
+    "case": "revenue_comparison",
+    "question": "Compare le chiffre d'affaires entre 2021 et 2025 avec variation et CAGR.",
+    "status": 200,
+    "success": false,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": false,
+      "no_source_placeholder": true
+    },
+    "intent": "financial_comparison",
+    "workflow": "financial_workflow",
+    "tools": [
+      "financial_series_tool"
+    ],
+    "wall_seconds": 0.01,
+    "reported_seconds": 0.0,
+    "answer_characters": 1082,
+    "source_count": 5,
+    "answer": "**Analyse financière vérifiée :**\n\n**Chiffre d'affaires (MAD)**\n\n| Année | Valeur | Source |\n|---:|---:|---|\n| 2021 | 796,7 M MAD | **Rapport Annuel 2021, page 30** |\n| 2022 | 1 007,0 M MAD | **Rapport Annuel 2022, page 35** |\n| 2023 | 1 191,5 M MAD | **Rapport Annuel 2023, page 39** |\n| 2024 | 1 204,3 M MAD | **Rapport Annuel 2024, page 70** |\n| 2025 | 1 476,3 M MAD | **Rapport Annuel 2025, page 58** |\n\nVariation totale : **+85,31 %** ; CAGR : **+16,67 %**\n\nEntre 2021 et 2025, le chiffre d'affaires passe de **796,7 M MAD** à **1 476,3 M MAD**, soit une évolution de **+85,31 %**. La progression est continue : aucun recul annuel n'apparaît dans la série. La variation la plus positive intervient en 2025 (+22,58 %), tandis que la moins favorable intervient en 2024 (+1,08 %). Le mouvement s'accélère en 2025 par rapport à l'année précédente. Cette lecture décrit les données publiées ; elle ne permet pas, à elle seule, d'attribuer ces variations à une cause précise.\n\nLes valeurs sont récupérées depuis les lignes financières validées et conservées avec leurs pages sources."
+  },
+  {
+    "case": "market_snapshot",
+    "question": "Donne le cours, la capitalisation, le PER et la date de récupération.",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "market_analysis",
+    "workflow": "market_data",
+    "tools": [
+      "market_data_tool"
+    ],
+    "wall_seconds": 0.005,
+    "reported_seconds": 0.0,
+    "answer_characters": 689,
+    "source_count": 0,
+    "answer": "**Analyse boursière rapide de HPS :**\n\n| Indicateur | Valeur |\n|---|---:|\n| Cours | 645,17 MAD |\n| Capitalisation boursière | 4,78 Md MAD |\n| P/E / PER | 45,19 |\n| EPS | 14,28 |\n| Rendement du dividende | 1,24 % |\n| Beta | -0,03 |\n| Fourchette 52 semaines | 480 - 668 MAD |\n\nLe PER est élevé, ce qui suggère une valorisation exigeante par rapport au résultat net. Le rendement du dividende est limité, donc le titre se lit davantage comme une valeur de croissance que comme une valeur de rendement. Le beta très proche de zéro doit être interprété avec prudence, probablement à cause d'une faible liquidité du titre.\n\nSource : stockanalysis.com, relevé du 2026-08-27T10:41:12.691675+00:00."
+  },
+  {
+    "case": "altman",
+    "question": "Le score Altman Z est-il disponible ? Explique les composants manquants.",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "valuation_analysis",
+    "workflow": "valuation_workflow",
+    "tools": [
+      "valuation_tool"
+    ],
+    "wall_seconds": 0.012,
+    "reported_seconds": 0.0,
+    "answer_characters": 493,
+    "source_count": 0,
+    "answer": "**Valorisation et solidité financière de HPS :**\n\n- Score Altman Z : **3,49**\n- Exercice de référence : **2024**\n- Zone : **sécurité**\n\nFormule appliquée aux entreprises cotées : `1,2 x fonds de roulement/actifs + 1,4 x réserves/actifs + 3,3 x EBIT/actifs + 0,6 x capitalisation/dettes totales + ventes/actifs`.\n\nCalculé sur les données bilancielles de 2024 avec la capitalisation boursière actuelle.\n\nCapitalisation utilisée : **4,78 Md MAD**, récupérée le `2026-08-27T10:41:12.691675+00:00`."
+  },
+  {
+    "case": "revenue_chart",
+    "question": "Fais une courbe bleue du chiffre d'affaires entre 2021 et 2025.",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "chart_generation",
+    "workflow": "chart_workflow",
+    "tools": [
+      "chart_tool"
+    ],
+    "wall_seconds": 0.074,
+    "reported_seconds": 0.1,
+    "answer_characters": 99,
+    "source_count": 5,
+    "answer": "Voici le graphique de Chiffre d'affaires (MAD) :\n\n![Graphique](/api/chart-image/chart_d5e92cc3.png)"
+  },
+  {
+    "case": "revenue_typo",
+    "question": "donne moi le chifre dafaire en 2024",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "kpi_lookup",
+    "workflow": "financial_workflow",
+    "tools": [
+      "financial_series_tool"
+    ],
+    "wall_seconds": 0.011,
+    "reported_seconds": 0.0,
+    "answer_characters": 107,
+    "source_count": 1,
+    "answer": "Le chiffre d'affaires de HPS en 2024 était de **1 204,3 M MAD**, selon le **Rapport Annuel 2024, page 70**."
+  },
+  {
+    "case": "margin_typo",
+    "question": "donne moi la marge nete en 2024",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "kpi_lookup",
+    "workflow": "financial_workflow",
+    "tools": [
+      "financial_series_tool"
+    ],
+    "wall_seconds": 0.006,
+    "reported_seconds": 0.0,
+    "answer_characters": 92,
+    "source_count": 1,
+    "answer": "La marge nette de HPS en 2024 était de **6,2 %**, selon le **Rapport Annuel 2024, page 70**."
+  },
+  {
+    "case": "profitability_ambiguous",
+    "question": "analyse la rentablité en 2024",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "clarification_required",
+    "workflow": "clarification",
+    "tools": [],
+    "wall_seconds": 0.005,
+    "reported_seconds": 0.0,
+    "answer_characters": 147,
+    "source_count": 0,
+    "answer": "J'ai besoin d'une précision avant de lancer l'analyse :\n\n- Par **rentabilité**, souhaitez-vous dire ROE, ROA, marge nette ou marge opérationnelle ?"
+  },
+  {
+    "case": "margin_ambiguous",
+    "question": "Analyse la marge de HPS en 2024.",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "clarification_required",
+    "workflow": "clarification",
+    "tools": [],
+    "wall_seconds": 0.003,
+    "reported_seconds": 0.0,
+    "answer_characters": 158,
+    "source_count": 0,
+    "answer": "J'ai besoin d'une précision avant de lancer l'analyse :\n\n- Par **marge**, souhaitez-vous dire marge nette, marge brute, marge opérationnelle ou marge EBITDA ?"
+  },
+  {
+    "case": "cash_ambiguous",
+    "question": "Analyse le cash de HPS en 2024.",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "clarification_required",
+    "workflow": "clarification",
+    "tools": [],
+    "wall_seconds": 0.003,
+    "reported_seconds": 0.0,
+    "answer_characters": 168,
+    "source_count": 0,
+    "answer": "J'ai besoin d'une précision avant de lancer l'analyse :\n\n- Par **cash**, souhaitez-vous dire trésorerie disponible, cash-flow opérationnel ou flux de trésorerie total ?"
+  },
+  {
+    "case": "powercard_africa",
+    "question": "Que disent les rapports sur la stratégie PowerCARD en Afrique ?",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "document_analysis",
+    "workflow": "document_agent",
+    "tools": [
+      "document_context_tool"
+    ],
+    "wall_seconds": 16.49,
+    "reported_seconds": 16.5,
+    "answer_characters": 3416,
+    "source_count": 6,
+    "answer": "La stratégie PowerCARD d'HPS en Afrique se caractérise par une dynamique de croissance soutenue et une expansion géographique significative. Voici les principaux axes de cette stratégie, tels qu'ils ressortent des rapports annuels de l'entreprise.\n\n### 1. Expansion géographique et intégration des solutions\n\nHPS a poursuivi l'intégration de sa plateforme PowerCARD dans plusieurs pays d'Afrique subsaharienne. En 2021, la mise en production des entités du Groupe Société Générale a été un point marquant, avec des opérations monétiques lancées dans des pays comme le Cameroun, le Tchad, le Congo, la Guinée Équatoriale et le Bénin (Rapport Annuel 2021, p. 14). Cette expansion a permis à HPS de renforcer son positionnement en tant que leader du traitement des transactions sur le continent, couvrant désormais 27 pays (Rapport Annuel 2021, p. 12).\n\n### 2. Croissance des ventes et demande accrue\n\nLa performance commerciale d'HPS a été particulièrement forte en 2022, avec une croissance significative des ventes de projets PowerCARD en Afrique. Cette dynamique a été alimentée par l'intérêt croissant pour les solutions SaaS, qui ont permis à HPS de capitaliser sur son expertise locale pour déployer ses solutions à l'international (Rapport Annuel 2022, p. 40). En 2020, les ventes de projets PowerCARD en Afrique avaient déjà enregistré une hausse impressionnante, atteignant près de 75 millions de dirhams, contre seulement 4 millions l'année précédente (Rapport Annuel 2020, p. 14).\n\n### 3. Innovation et adaptation aux besoins du marché\n\nHPS a également mis l'accent sur l'innovation en adaptant ses solutions aux nouvelles tendances de paiement. Par exemple, le déploiement de solutions de paiement sans contact et mobile a été réalisé, notamment avec l'implémentation de QR codes au Ghana (Rapport Annuel 2020, p. 13). Cette capacité à répondre aux évolutions des modes de transaction des usagers témoigne de la flexibilité et de l'agilité d'HPS sur le marché africain.\n\n### 4. Renforcement des synergies et intégration d'entités\n\nL'intégration de l'entité ICPS a été un autre facteur clé dans le renforcement de l'activité de paiement en Afrique. Cette intégration a permis de créer des synergies majeures, consolidant ainsi le positionnement d'HPS sur le segment du traitement des transactions (Rapport Annuel 2021, p. 12). En 2022, cette dynamique a continué de porter ses fruits, avec des revenus liés à la maintenance des solutions PowerCARD en hausse de 14,9% par rapport à l'année précédente (Rapport Annuel 2022, p. 16).\n\n### 5. Perspectives et défis futurs\n\nMalgré les succès, HPS doit continuer à naviguer dans un environnement complexe, marqué par des défis tels que la concurrence croissante et les évolutions rapides des technologies de paiement. La stratégie PowerCARD devra donc s'adapter en permanence pour maintenir sa position de leader sur le marché africain. L'accent mis sur l'innovation et l'expansion géographique sera crucial pour répondre aux besoins d'un marché en constante évolution.\n\n### Conclusion\n\nEn résumé, la stratégie PowerCARD d'HPS en Afrique repose sur une expansion géographique ciblée, une forte croissance des ventes, une innovation continue et une intégration efficace des entités. Ces éléments combinés permettent à HPS de se positionner comme un acteur clé dans le secteur des paiements sur le continent africain, tout en se préparant à relever les défis futurs."
+  },
+  {
+    "case": "rse",
+    "question": "Que disent les rapports sur la stratégie RSE de HPS en 2024 ?",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "document_analysis",
+    "workflow": "document_agent",
+    "tools": [
+      "document_context_tool"
+    ],
+    "wall_seconds": 10.251,
+    "reported_seconds": 10.2,
+    "answer_characters": 2824,
+    "source_count": 4,
+    "answer": "En 2024, HPS a renforcé sa stratégie de responsabilité sociétale des entreprises (RSE) en mettant en place une gouvernance dédiée et en intégrant des principes de durabilité dans ses opérations. Voici les principaux éléments de cette stratégie :\n\n### 1. Gouvernance RSE\nHPS a établi un **Comité Stratégie & ESG**, qui est une émanation du Conseil d'administration, pour superviser le déploiement de sa stratégie de durabilité. Ce comité, créé en 2022, est chargé de l'orientation, du suivi et de l'évaluation des actions en faveur du développement durable. Il analyse les risques et opportunités liés aux enjeux sociaux, environnementaux et sociétaux, tout en veillant à l'application des principes de gouvernance responsables (Rapport Annuel 2024, p. 31).\n\n### 2. Ambassadeurs RSE\nPour promouvoir les principes de responsabilité sociétale au sein de l'organisation, HPS a nommé des **ambassadeurs RSE** à différents niveaux. Leur rôle est de sensibiliser leurs collègues et de faciliter la communication et la coordination des initiatives RSE. Cette approche vise à créer une culture de responsabilité partagée au sein de l'entreprise (Rapport Annuel 2024, p. 31).\n\n### 3. Identification des enjeux RSE\nHPS a engagé un dialogue constructif avec ses parties prenantes pour identifier les enjeux clés qui guident sa stratégie de durabilité. Cette démarche a abouti à la définition de **neuf objectifs de développement durable** et à l'élaboration d'une charte RSE fondée sur cinq piliers stratégiques. En 2023, une analyse de matérialité a été réalisée, permettant d'identifier 22 enjeux, dont 11 jugés prioritaires, qui reflètent les domaines d'action essentiels pour HPS et ses interlocuteurs (Rapport Annuel 2024, p. 29).\n\n### 4. Axes d'intervention\nLe comité Stratégie & ESG a défini trois axes d'intervention en lien avec l'impact des activités de HPS sur l'environnement et le climat. Ces axes visent à aligner les actions de l'entreprise avec les attentes des parties prenantes et à contribuer positivement à son empreinte sociale, environnementale et économique (Rapport Annuel 2024, p. 31).\n\n### 5. Culture de durabilité\nHPS s'engage à construire une entreprise éthique et créatrice de valeur durable. La mise en place d'une gouvernance dédiée et l'identification des enjeux RSE clés témoignent de la volonté de l'entreprise de favoriser une culture de durabilité au sein de ses opérations (Rapport Annuel 2024, p. 29).\n\n### Conclusion\nLa stratégie RSE de HPS en 2024 se caractérise par une gouvernance renforcée, l'engagement des employés à travers des ambassadeurs RSE, et une identification claire des enjeux prioritaires. Ces éléments sont essentiels pour assurer une transformation durable et répondre aux attentes des parties prenantes tout en contribuant à un impact positif sur l'environnement et la société."
+  },
+  {
+    "case": "cyber_risks",
+    "question": "Quels risques de cybersécurité sont mentionnés entre 2023 et 2025 ?",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "document_analysis",
+    "workflow": "document_agent",
+    "tools": [
+      "document_context_tool"
+    ],
+    "wall_seconds": 7.204,
+    "reported_seconds": 7.2,
+    "answer_characters": 2566,
+    "source_count": 7,
+    "answer": "Entre 2023 et 2025, le Groupe HPS a identifié plusieurs risques de cybersécurité dans le cadre de sa stratégie de gestion des risques. Voici les principaux éléments relevés :\n\n1. **Intégration de la cybersécurité dans la stratégie d'entreprise** : HPS considère la gestion des risques, y compris la cybersécurité, comme une composante essentielle de sa stratégie d'entreprise. Cela inclut la protection des opérations et des parties prenantes, avec des dispositifs spécifiques pour gérer les risques liés aux tiers, à la cybersécurité et à la protection des données (Rapport Annuel 2024, p. 43).\n\n2. **Plan de gestion des risques tiers** : HPS a mis en place un plan de gestion des risques tiers (Third-Party Risk Management - TPRM) qui permet d'identifier, d'évaluer et d'atténuer les risques associés aux fournisseurs et partenaires. Ce plan couvre spécifiquement les risques de cybersécurité liés aux infrastructures informatiques et aux échanges de données sensibles (Rapport Annuel 2024, p. 43).\n\n3. **Conformité aux standards de cybersécurité** : L'expansion vers des marchés avancés a conduit HPS à renforcer son socle de confiance en matière de cybersécurité. La conformité aux standards de cybersécurité est devenue un critère déterminant pour l'éligibilité aux appels d'offres, ce qui souligne l'importance croissante de la cybersécurité dans les opérations de l'entreprise (Rapport Annuel 2025, p. 16).\n\n4. **Adoption du NIST Cybersecurity Framework** : HPS a intégré le NIST Cybersecurity Framework (CSF) dans sa stratégie de résilience. Cette approche vise à renforcer les capacités de protection, de détection et de réponse face aux risques numériques, en structurant la sécurité de l'information autour de cinq fonctions clés (Rapport Annuel 2024, p. 23).\n\n5. **Analyse de matérialité RSE** : En 2023, HPS a réalisé une analyse de matérialité RSE qui a mis en lumière la cybersécurité comme un enjeu prioritaire. Cela reflète l'importance accordée à la cybersécurité dans le cadre des enjeux stratégiques de durabilité de l'entreprise (Rapport ESG 2023, p. 15).\n\n6. **Surveillance continue des risques** : HPS a renforcé son dispositif de surveillance cyber en externalisant son Security Operations Center (SOC), ce qui permet une supervision continue et une réduction de l'exposition au risque opérationnel (Rapport Annuel 2025, p. 16).\n\nCes éléments montrent que HPS prend des mesures proactives pour gérer les risques de cybersécurité, en intégrant des pratiques de gouvernance robustes et en s'assurant de la conformité aux normes internationales."
+  },
+  {
+    "case": "governance",
+    "question": "Quels engagements de gouvernance sont présentés dans le rapport 2023 ?",
+    "status": 200,
+    "success": true,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": true,
+      "no_source_placeholder": true
+    },
+    "intent": "document_analysis",
+    "workflow": "document_agent",
+    "tools": [
+      "document_context_tool"
+    ],
+    "wall_seconds": 9.52,
+    "reported_seconds": 9.5,
+    "answer_characters": 3624,
+    "source_count": 7,
+    "answer": "Le rapport 2023 de HPS présente plusieurs engagements significatifs en matière de gouvernance, reflétant une volonté d'intégrer des pratiques responsables et durables dans ses opérations. Voici les principaux axes de ces engagements :\n\n### 1. **Gouvernance d'entreprise et diversité**\nHPS met un accent particulier sur la diversité au sein de son Conseil d'Administration, où les femmes occupent 30% des postes. Ce taux a été atteint avant l'exigence légale pour les entreprises cotées à la Bourse de Casablanca, illustrant ainsi l'engagement de HPS envers la parité et l'inclusion. De plus, 90% des administrateurs sont non-exécutifs et indépendants, ce qui renforce la transparence et la responsabilité au sein de la gouvernance de l'entreprise (Rapport ESG 2023, p. 11).\n\n### 2. **Engagement envers des pratiques d'approvisionnement éthiques**\nHPS a établi une charte de conduite pour ses fournisseurs, alignée sur les principes du Pacte Mondial des Nations Unies. Cette charte souligne l'importance du respect des lois environnementales et des conditions de travail équitables. HPS réalise également des enquêtes d'évaluation annuelles pour s'assurer que ses fournisseurs respectent ces engagements, ce qui témoigne d'une gouvernance proactive en matière de responsabilité sociale (Rapport Annuel 2023, p. 31).\n\n### 3. **Certification B-Corp**\nLe Groupe HPS a initié des démarches pour obtenir la certification B-Corp, qui atteste de l'engagement de l'entreprise envers des pratiques commerciales responsables et durables. Cette certification est un indicateur de la transparence et de la responsabilité de HPS vis-à-vis de ses parties prenantes, y compris ses employés, clients et fournisseurs (Rapport ESG 2023, p. 17).\n\n### 4. **Intégration des principes ESG dans la stratégie**\nHPS a créé un Comité Stratégie et ESG pour garantir que les décisions stratégiques intègrent des pratiques durables. Ce comité joue un rôle clé dans l'alignement des objectifs ESG avec la vision et les actions de l'entreprise, assurant ainsi une gouvernance transparente (Rapport ESG 2023, p. 5). Le Directeur Général souligne que les enjeux de durabilité sont au cœur de la stratégie de développement de HPS, incarnée par le programme Acceler8.\n\n### 5. **Engagement envers les parties prenantes**\nHPS s'engage à dialoguer avec ses parties prenantes, y compris les fournisseurs, actionnaires et investisseurs, pour améliorer la qualité de sa chaîne d'approvisionnement et créer des opportunités durables. Ce dialogue est essentiel pour comprendre les attentes et les préoccupations des différentes parties prenantes (Rapport ESG 2023, p. 14).\n\n### 6. **Reconnaissance et conformité aux normes**\nL'intégration de HPS dans l'indice MASI ESG témoigne de son engagement envers les meilleures pratiques en matière de durabilité et de gouvernance. Cette reconnaissance incite HPS à continuer d'améliorer ses efforts dans ces domaines, en investissant dans la recherche et le développement pour créer des produits durables (Rapport ESG 2023, p. 5).\n\n### Conclusion\nLes engagements de gouvernance de HPS en 2023 montrent une volonté claire d'intégrer des pratiques éthiques et durables dans tous les aspects de son fonctionnement. En mettant l'accent sur la diversité, l'approvisionnement responsable, la certification B-Corp, et l'intégration des principes ESG, HPS s'affirme comme un acteur engagé dans la responsabilité sociale et la gouvernance d'entreprise. Ces initiatives non seulement renforcent la crédibilité de l'entreprise, mais répondent également aux attentes croissantes des parties prenantes en matière de durabilité et d'éthique."
+  },
+  {
+    "case": "report_comparison",
+    "question": "Pour les données du rapport 2025 relatives à 2024, détecte les écarts avec le rapport 2024.",
+    "status": 200,
+    "success": false,
+    "checks": {
+      "http_ok": true,
+      "answer_present": true,
+      "intent_ok": true,
+      "workflow_ok": true,
+      "tools_ok": false,
+      "no_source_placeholder": true
+    },
+    "intent": "financial_comparison",
+    "workflow": "financial_workflow",
+    "tools": [
+      "comparative_analysis_engine"
+    ],
+    "wall_seconds": 0.116,
+    "reported_seconds": 0.1,
+    "answer_characters": 543,
+    "source_count": 2,
+    "answer": "J'ai comparé les valeurs de l'exercice **2024** reprises dans le rapport 2025 avec celles du rapport 2024.\n\n| Indicateur | Rapport 2025, exercice 2024 | Rapport 2024, exercice 2024 | Écart |\n|---|---:|---:|---:|\n| Dettes financières à long terme | 544,8 M MAD | 544,8 M MAD | 0 |\n\n**Conclusion :** 1 indicateur(s) sur 1 correspondent exactement. Aucun écart n'a été détecté sur les KPI comparables indexés.\n\nLa comparaison porte sur les KPI structurés communs aux deux rapports; elle ne prétend pas comparer chaque ligne de toutes les annexes."
+  }
+]

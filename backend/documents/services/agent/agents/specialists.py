@@ -141,7 +141,7 @@ def document_context_tool(query: str, years: list[int] = None, language: str = N
     """Recherche des passages qualitatifs dans les rapports HPS (stratégie, risques,
     RSE/ESG, gouvernance, commentaires de gestion). Retriever hybride, toutes sections.
     years/language filtrent. Renvoie des passages {text, source, year, page}."""
-    return t.document_context_tool(query=query, years=years, language=language, top_k=5)
+    return t.document_context_tool(query=query, years=years, language=language, top_k=8)
 
 
 DOCUMENT_PROMPT = get_prompt("document_agent")

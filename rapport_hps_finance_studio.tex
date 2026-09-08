@@ -1,0 +1,596 @@
+\documentclass[12pt,a4paper,oneside]{report}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage[a4paper,top=2.5cm,bottom=2.5cm,left=2.5cm,right=2.5cm]{geometry}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\graphicspath{{assets/}}
+\definecolor{hpsblue}{HTML}{123B5D}
+\definecolor{hpscyan}{HTML}{00A6A6}
+\hypersetup{colorlinks=true,linkcolor=hpsblue,urlcolor=hpscyan,citecolor=hpsblue,pdftitle={HPS Finance Studio}}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small HPS Finance Studio}\fancyhead[R]{\small Rapport PFA}\fancyfoot[C]{\thepage}
+\titleformat{\chapter}[display]{\bfseries\color{hpsblue}}{\Large CHAPITRE \thechapter}{8pt}{\Huge}
+\titleformat{\section}{\Large\bfseries\color{hpsblue}}{\thesection}{0.7em}{}
+\titleformat{\subsection}{\large\bfseries\color{hpscyan}}{\thesubsection}{0.7em}{}
+\setlist[itemize]{leftmargin=1.3cm,itemsep=2pt,topsep=3pt}
+\begin{document}
+\begin{titlepage}
+\centering
+\vspace*{0.4cm}\includegraphics[width=0.82\textwidth]{emsi_logo.png}\\[1.2cm]
+\textcolor{hpsblue}{\rule{\textwidth}{1.2pt}}\\[1.2cm]
+{\Huge\bfseries\color{hpsblue} PROJET DE FIN D'ANNÉE\par}\vspace{1cm}
+{\Large 4ème année en Ingénierie Informatique et Réseaux\par}\vspace{2cm}
+{\LARGE\bfseries Conception et développement d'une plateforme intelligente d'analyse financière\par}\vspace{0.5cm}
+{\large basée sur les grands modèles de langage (LLM), le Retrieval-Augmented Generation (RAG) et les systèmes multi-agents\par}\vspace{1cm}
+{\large Application aux rapports financiers de HPS\par}\vfill
+\begin{tabular}{>{\bfseries}p{5cm}p{7cm}}
+Réalisé par : & Mohamed Saifeddine\\
+Encadrant pédagogique : & EL JONHY Younes\\
+Encadrante professionnelle : & Hind El Kinnani\\
+Organisme d'accueil : & HPS (Hightech Payment Systems)\\
+Année universitaire : & 2025--2026
+\end{tabular}
+\vfill\textcolor{hpsblue}{\rule{\textwidth}{1.2pt}}
+\end{titlepage}
+\chapter*{Dédicaces}\addcontentsline{toc}{chapter}{Dédicaces}
+À mes chers parents, pour leur soutien inconditionnel et leurs sacrifices tout au long de mon parcours académique.\\[0.6em]
+À ma famille, pour son encouragement constant et sa confiance en moi.\\[0.6em]
+À toutes les personnes qui ont contribué, de près ou de loin, à la réussite de ce travail.
+\chapter*{Remerciements}\addcontentsline{toc}{chapter}{Remerciements}
+Nous tenons à exprimer notre sincère gratitude à toutes les personnes qui ont contribué à la réalisation de ce projet de fin d'année. Nous remercions particulièrement Mme Hind El Kinnani, notre encadrante professionnelle au sein de HPS, ainsi que M. EL JONHY Younes, notre encadrant pédagogique à l'EMSI, pour leur accompagnement, leurs conseils et leur disponibilité. Nous remercions également l'ensemble de l'équipe de HPS pour son accueil et le corps enseignant de l'EMSI pour la qualité de la formation dispensée.
+\tableofcontents\listoffigures\listoftables\clearpage
+\pagenumbering{arabic}\setcounter{page}{1}
+\chapter*{Introduction générale}\addcontentsline{toc}{chapter}{Introduction générale}
+L'analyse financière constitue un pilier fondamental de la prise de décision dans les entreprises cotées en bourse. Elle repose sur l'examen minutieux de rapports annuels, de données de marché et d'indicateurs de performance clés (KPI) dont l'extraction et la mise en relation demeurent largement manuelles. Dans un contexte où le volume de publications financières ne cesse de croître, les analystes se trouvent confrontés à un défi de traitement, de vérification et de synthèse de l'information qui mobilise un temps considérable.
+Parallèlement, les avancées récentes en intelligence artificielle, et notamment les grands modèles de langage (LLM), ont ouvert la voie à de nouveaux paradigmes d'interaction avec les documents. Le Retrieval-Augmented Generation (RAG) permet de combiner la puissance de génération des LLM avec une base de connaissances structurée, offrant ainsi des réponses fondées sur des sources vérifiables plutôt que sur la seule mémoire paramétrique du modèle.
+C'est dans ce contexte que s'inscrit notre projet de stage au sein de HPS (Hightech Payment Systems), société marocaine de référence dans les solutions de paiement électronique. La problématique est la suivante : comment concevoir un système intelligent capable d'analyser automatiquement les rapports financiers de HPS, d'extraire des KPI vérifiables, de répondre à des questions complexes avec des sources consultables, et de produire des analyses comparatives et des rapports structurés, tout en garantissant la fiabilité et la traçabilité des résultats ?
+Pour répondre à cette problématique, nous avons conçu et développé HPS Finance Studio, un assistant d'analyse financière fondé sur un RAG agentique. Le système collecte les publications financières de HPS (2007-2026), préserve les tableaux, indexe les passages, extrait des KPI vérifiables et orchestre plusieurs chemins d'analyse selon la nature de la question posée. Les calculs financiers restent déterministes ; le LLM planifie, choisit des outils et synthétise les preuves sans jamais être la source d'un chiffre financier.
+Ce rapport s'organise en quatre chapitres. Le premier chapitre présente le cadre du projet, l'organisme d'accueil et l'étude de l'existant. Le deuxième chapitre détaille la spécification des besoins fonctionnels et non fonctionnels. Le troisième chapitre expose la conception du système à travers ses architectures et ses modèles de données. Enfin, le quatrième chapitre décrit la réalisation, l'environnement de développement, les interfaces et les résultats d'évaluation.
+\chapter{Présentation du cadre de projet}
+\section{Introduction}
+Ce chapitre présente le contexte général du projet. Nous commençons par une description de l'organisme d'accueil, HPS, puis nous analysons la situation existante en matière d'analyse financière. Nous exposons ensuite les limites identifiées et la solution proposée, avant de détailler la méthodologie de développement adoptée et le planning prévisionnel du stage.
+\section{Présentation de HPS (Hightech Payment Systems)}
+HPS est une multinationale marocaine fondée en 1995, spécialisée dans les solutions de paiement électronique. Cotée à la Bourse de Casablanca, l'entreprise est reconnue comme un acteur majeur du secteur fintech à l'échelle mondiale. Sa solution phare, PowerCARD, est une plateforme intégrée de paiement qui couvre l'ensemble de la chaîne de valeur : émission, acquisition, switching et paiement mobile.
+HPS opère dans plus de 90 pays et dessert des banques, des institutions financières, des opérateurs télécoms et des retailers. L'entreprise compte plusieurs centaines de collaborateurs répartis entre son siège à Casablanca et ses bureaux internationaux (Dubaï, Paris, Singapour, Nairobi).
+Secteur d'activité : technologies financières (fintech), solutions de paiement électronique.
+Produits principaux : PowerCARD (plateforme de paiement), services de switching, solutions SaaS de paiement.
+Notre stage s'est déroulé au sein de l'équipe en charge de l'innovation et de l'analyse des données financières. L'objectif était de concevoir un outil intelligent exploitant les rapports financiers publiés par HPS pour automatiser l'analyse et la consultation de ces documents.
+\section{Étude de l'existant}
+\subsubsection{Description de l'existant}
+Avant la réalisation de ce projet, l'analyse des rapports financiers de HPS reposait sur des processus essentiellement manuels :
+\begin{itemize}\item Les rapports annuels sont publiés au format PDF sur le site officiel de HPS.\end{itemize}
+\begin{itemize}\item L'extraction des indicateurs financiers (chiffre d'affaires, EBITDA, résultat net, marges, etc.)\end{itemize}
+se faisait manuellement en parcourant les documents.
+\begin{itemize}\item Les comparaisons inter-annuelles nécessitaient de consulter plusieurs rapports\end{itemize}
+simultanément et de recopier les chiffres dans des tableurs.
+\begin{itemize}\item La vérification de la cohérence des données entre les rapports n'était pas systématique.\end{itemize}
+\begin{itemize}\item La production de synthèses ou d'analyses comparatives était chronophage et dépendait de\end{itemize}
+l'expertise individuelle de l'analyste.
+\subsubsection{Critique de l'existant}
+Cette approche manuelle présente plusieurs insuffisances :
+\begin{itemize}\item Lenteur : l'extraction manuelle des KPI à partir de dizaines de rapports PDF est\end{itemize}
+extrêmement chronophage.
+\begin{itemize}\item Risque d'erreur : la recopie manuelle et l'absence de validation automatique augmentent le\end{itemize}
+risque d'erreurs de transcription.
+\begin{itemize}\item Manque de traçabilité : les chiffres cités dans une analyse ne sont pas toujours reliés à leur\end{itemize}
+page source dans le rapport original.
+\begin{itemize}\item Absence de vision longitudinale : les comparaisons sur longue période (2007-2025) sont\end{itemize}
+pratiquement impossibles à réaliser manuellement.
+\begin{itemize}\item Pas d'analyse automatisée des écarts : les variations significatives, les tendances et les\end{itemize}
+CAGR doivent être calculés à la main.
+\begin{itemize}\item Pas de vérification du discours du management : aucun outil ne confronte les\end{itemize}
+affirmations de la direction aux résultats publiés ultérieurement.
+\subsubsection{Solution proposée}
+Pour remédier à ces insuffisances, nous proposons la conception et le développement de HPS Finance Studio, un analyste financier intelligent fondé sur les principes suivants :
+\begin{itemize}\item RAG (Retrieval-Augmented Generation) : combiner une base de connaissances vectorielle\end{itemize}
+avec un LLM pour des réponses fondées sur des sources.
+\begin{itemize}\item Architecture agentique : orchestrer plusieurs agents spécialisés (financier, documentaire,\end{itemize}
+multi-hop) qui utilisent des outils déterministes.
+\begin{itemize}\item Calculs déterministes : tous les calculs financiers (ratios, variations, CAGR) sont effectués\end{itemize}
+en Python, jamais générés par le LLM.
+\begin{itemize}\item Traçabilité complète : chaque chiffre est associé à son document source, sa page et sa\end{itemize}
+citation exacte.
+\begin{itemize}\item Vérification des preuves : un pipeline Evidence Builder → Evidence Verifier valide la\end{itemize}
+couverture et la cohérence avant toute synthèse.
+\begin{itemize}\item Interface conversationnelle : un chat permettant de poser des questions en langage\end{itemize}
+naturel et d'obtenir des réponses structurées avec graphiques.
+\section{Choix de la méthodologie de développement}
+Nous avons adopté la méthodologie Agile Scrum pour le développement de ce projet. Ce choix est justifié par plusieurs facteurs :
+\begin{itemize}\item La nature exploratoire du projet, qui implique des itérations fréquentes et des ajustements\end{itemize}
+en fonction des résultats obtenus.
+\begin{itemize}\item La nécessité de livrer des incréments fonctionnels réguliers pour valider les choix\end{itemize}
+techniques avec l'encadrant professionnel.
+\begin{itemize}\item La durée limitée du stage (2 mois), qui impose un cadre structuré avec des sprints courts.\end{itemize}
+\begin{itemize}\item Le besoin de feedback continu pour affiner les pipelines d'extraction, de retrieval\end{itemize}
+et d'analyse.
+Les sprints ont été organisés sur des cycles d'une semaine, avec des revues régulières permettant de valider les fonctionnalités développées et de prioriser les tâches restantes.
+\section{Planning prévisionnel}
+\par\medskip\noindent\textbf{Tableau 1 · Planning prévisionnel}\par\medskip
+Étape                                             S1        S2          S3   S4   S5   S6   S7    S8
+Étude préalable et conception
+Scraping et ingestion documentaire
+Extraction KPI et RAG
+Agents et multi-hop workflow
+Frontend et intégration
+Tests, évaluation et rédaction
+\section{Conclusion}
+Ce chapitre a permis de poser le cadre du projet en présentant l'organisme d'accueil, en identifiant les limites de l'approche manuelle d'analyse financière et en proposant une solution fondée sur le RAG agentique. La méthodologie Agile Scrum, adaptée à la nature itérative du projet, guidera le développement sur les deux mois de stage. Le chapitre suivant détaille les besoins fonctionnels et non fonctionnels du système.
+\chapter{Spécification des besoins}
+\section{Introduction}
+Ce chapitre présente l'analyse des besoins du système HPS Finance Studio. Nous distinguons les besoins fonctionnels, qui correspondent aux fonctionnalités attendues, des besoins non fonctionnels, qui portent sur les contraintes de qualité et de performance. Nous présentons ensuite les acteurs et les cas d'utilisation principaux.
+\section{Besoins fonctionnels}
+\subsubsection{Acquisition et ingestion documentaire}
+\begin{itemize}\item Scraping automatique des rapports financiers depuis le site officiel HPS avec déduplication\end{itemize}
+SHA-256.
+\begin{itemize}\item Parsing des PDF avec Docling, conservation des tableaux en Markdown structuré.\end{itemize}
+\begin{itemize}\item OCR de secours pour les PDF scannés ou dégradés (RapidOCR).\end{itemize}
+\begin{itemize}\item Enrichissement des chunks avec type de section, périmètre, indicateur de tableau\end{itemize}
+et métadonnées.
+\begin{itemize}\item Indexation double : vecteurs denses (BGE-M3) et vecteurs sparse (BM25) dans Qdrant.\end{itemize}
+\subsubsection{Extraction et gestion des KPI}
+\begin{itemize}\item Extraction structurée des KPI financiers avec validation Pydantic (valeur, année, unité,\end{itemize}
+scope, page, citation).
+\begin{itemize}\item Extraction visuelle ciblée via Qwen2.5-VL sur les pages PDF rendues en image.\end{itemize}
+\begin{itemize}\item Nettoyage réversible : marquage reliable=False avec quality\_note explicative,\end{itemize}
+sans suppression.
+\begin{itemize}\item Calcul déterministe des ratios dérivés (ROE, ROA, marges, fonds de roulement, dette nette).\end{itemize}
+\begin{itemize}\item Collecte automatique des données boursières horodatées (cours, capitalisation, P/E,\end{itemize}
+EPS, beta).
+\subsubsection{Recherche et retrieval RAG}
+\begin{itemize}\item Recherche hybride dense + sparse avec fusion RRF côté serveur Qdrant.\end{itemize}
+\begin{itemize}\item Filtres par année, type de document, langue, section et périmètre.\end{itemize}
+\begin{itemize}\item Recherche avancée avec reformulations (Qwen3.5), reranking cross-encoder (Jina\end{itemize}
+multilingue) et MMR.
+\begin{itemize}\item Dégradation gracieuse : mode sparse BM25 local si le serveur d'embeddings distant\end{itemize}
+est indisponible.
+\subsubsection{Analyse financière intelligente}
+\begin{itemize}\item Réponses rapides sans LLM quand la base structurée suffit (fast KPI, fast market,\end{itemize}
+fast chart).
+\begin{itemize}\item Agents spécialisés : Financial Agent (KPI, séries, ratios, marché) et Document Agent\end{itemize}
+(stratégie, risques, RSE).
+\begin{itemize}\item Workflow multi-hop avec plan GPT-4o-mini, exécution parallèle, Evidence Builder,\end{itemize}
+Evidence Verifier.
+\begin{itemize}\item Comparative Analysis Engine : écarts N/N-1, tendances, CAGR, points hauts/bas, recherche\end{itemize}
+ciblée des facteurs.
+\begin{itemize}\item Financial Commentary Engine : commentaire professionnel limité aux preuves validées.\end{itemize}
+\begin{itemize}\item Executive Summary Engine : synthèse décisionnelle sans nouveau retrieval.\end{itemize}
+\begin{itemize}\item Narrative Consistency Engine : comparaison du discours du management entre rapports.\end{itemize}
+\begin{itemize}\item Management Claim Verification Engine : confrontation des affirmations aux KPI.\end{itemize}
+\begin{itemize}\item Outlook Verification Engine : comparaison des perspectives annoncées aux\end{itemize}
+résultats publiés.
+\subsubsection{Génération de rapports}
+\begin{itemize}\item Report Planner conversationnel avec étape Human-in-the-Loop pour le choix du profil, des\end{itemize}
+sections et du niveau de détail.
+\begin{itemize}\item Brouillon de rapport construit à partir des sorties validées du StateGraph.\end{itemize}
+\begin{itemize}\item Révision conversationnelle avant export.\end{itemize}
+\begin{itemize}\item Export PDF via reportlab avec charte graphique HPS, tableaux dynamiques, graphiques\end{itemize}
+et références.
+\subsubsection{Interface utilisateur}
+\begin{itemize}\item Page d'accueil avec cours HPS, variation, indicateurs clés et accès rapide au chat.\end{itemize}
+\begin{itemize}\item Chat avec Markdown, tableaux, graphiques, choix des couleurs, historique et\end{itemize}
+sources cliquables.
+\begin{itemize}\item Page Documents avec import PDF, filtres, statut d'indexation et ouverture du PDF.\end{itemize}
+\begin{itemize}\item EvidencePanel avec source cliquable, page citée, zoom, citation exacte et PDF complet.\end{itemize}
+\begin{itemize}\item Thèmes clair et sombre persistés.\end{itemize}
+\section{Besoins non fonctionnels}
+\begin{itemize}\item Performance : les réponses simples (KPI, marché, graphique déterministe) doivent être\end{itemize}
+quasi instantanées (0 appel LLM). Les analyses multi-hop doivent rester sous 40 secondes.
+\begin{itemize}\item Fiabilité : le LLM n'est jamais la source d'un chiffre financier. Une valeur absente reste\end{itemize}
+absente, sans approximation.
+\begin{itemize}\item Traçabilité : chaque fait est associé à un document, une année, une page, une citation et un\end{itemize}
+statut vérifié.
+\begin{itemize}\item Maintenabilité : architecture modulaire avec séparation claire entre pipeline documentaire,\end{itemize}
+extraction, retrieval, agents et frontend.
+\begin{itemize}\item Disponibilité : dégradation gracieuse en cas d'indisponibilité d'Ollama distant ou du\end{itemize}
+proxy GPT.
+\begin{itemize}\item Sécurité : les clés API ne sont jamais commitées. Le réseau Ollama transite via Tailscale\end{itemize}
+(réseau privé).
+\begin{itemize}\item Extensibilité : ajout possible de nouveaux KPI, de nouvelles sources documentaires et de\end{itemize}
+nouveaux moteurs d'analyse.
+\section{Acteurs du système}
+Le système identifie les acteurs suivants :
+\begin{itemize}\item Analyste financier : utilisateur principal, il pose des questions en langage naturel, consulte\end{itemize}
+les KPI, demande des comparaisons, des graphiques et des rapports.
+\begin{itemize}\item Administrateur : il gère les documents (import, ingestion), lance les pipelines d'extraction et\end{itemize}
+de nettoyage, configure les modèles et supervise le système via l'admin Django.
+\begin{itemize}\item Système externe — Site HPS : source des rapports financiers PDF collectés par le scraper.\end{itemize}
+\begin{itemize}\item Système externe — stockanalysis.com : source des données boursières horodatées.\end{itemize}
+\begin{itemize}\item Système externe — API OpenAI-compatible : fournisseur du LLM de raisonnement (GPT-\end{itemize}
+4o-mini).
+\begin{itemize}\item Système externe — Ollama distant : héberge les modèles d'embeddings, de fallback texte\end{itemize}
+et de vision.
+\section{Cas d'utilisation}
+\subsubsection{Cas d'utilisation : Poser une question financière}
+\par\medskip\noindent\textbf{Tableau 4 · Description du cas d'utilisation « Poser une question financière »}\par\medskip
+Champ                              Description
+Cas n°                             CU-01
+Acteur(s)                          Analyste financier
+Objectif                           Obtenir une réponse sourcée à une question financière sur HPS
+Pré-condition(s)                   Les rapports financiers sont ingérés et les KPI extraits
+Post-condition(s)                  La réponse est affichée avec les sources, outils et temps de calcul
+1. L'utilisateur saisit sa question. 2. Le Query Intelligence Engine analyse et normalise la requête. 3. Le SmartRouter choisit le chemin (fast KPI, agent, Scénario nominal multi-hop). 4. Le système exécute le workflow, collecte les preuves et produit la réponse. 5. La réponse est affichée avec les sources cliquables.
+Si la question est ambiguë (ex. « rentabilité » sans précision), le système Scénario alternatif                demande une clarification. Si un KPI manque, le système l'indique sans inventer de valeur.
+\subsubsection{Cas d'utilisation : Générer un graphique}
+\par\medskip\noindent\textbf{Tableau 5 · Description du cas d'utilisation « Générer un graphique »}\par\medskip
+Champ                             Description
+Cas n°                            CU-02
+Acteur(s)                         Analyste financier
+Visualiser une série financière sous forme de graphique (barres, courbe, Objectif aire, camembert)
+Pré-condition(s)                  La série de données est disponible dans la base structurée
+Post-condition(s)                 Le graphique PNG est affiché dans le chat avec ses sources
+1. L'utilisateur demande un graphique avec type et couleur. 2. Le routage Scénario nominal                  identifie l'intention graphique. 3. La série est récupérée. 4. chart\_tool produit le PNG. 5. Le graphique est affiché.
+Si le type ou la couleur ne sont pas précisés, le système affiche le tableau Scénario alternatif               et propose un sélecteur (chart\_choice\_needed). Un suivi réutilise la dernière série sans refaire le retrieval.
+\subsubsection{Cas d'utilisation : Générer un rapport PDF}
+\par\medskip\noindent\textbf{Tableau 6 · Description du cas d'utilisation « Générer un rapport PDF »}\par\medskip
+Champ                             Description
+Cas n°                            CU-03
+Acteur(s)                         Analyste financier
+Objectif                          Produire un rapport PDF structuré à partir des analyses validées
+Pré-condition(s)                  Une analyse multi-hop a été exécutée et les preuves sont validées
+Post-condition(s)                 Le PDF est généré et téléchargeable
+1. L'utilisateur demande un rapport. 2. Le Report Planner propose un profil Scénario nominal                  et des sections. 3. L'utilisateur valide la configuration (Human-in-the-Loop). 4. Le brouillon est généré. 5. L'utilisateur valide et exporte en PDF.
+L'utilisateur peut demander des modifications au brouillon avant l'export Scénario alternatif               final. Aucune rédaction n'est lancée avant le clic « Valider et générer le brouillon ».
+\section{Conclusion}
+Ce chapitre a permis de formaliser les besoins du système HPS Finance Studio. Les besoins fonctionnels couvrent l'ensemble de la chaîne de traitement, de l'acquisition documentaire à la génération de rapports, en passant par l'analyse agentique et la visualisation. Les besoins non fonctionnels garantissent la fiabilité, la traçabilité et la performance du système. Le chapitre suivant présente la conception détaillée.
+\chapter{Conception du système}
+\section{Introduction}
+Ce chapitre présente la conception détaillée du système HPS Finance Studio. Nous commençons par l'architecture globale du système et le workflow multi-agents, puis nous détaillons la modélisation dynamique à travers les diagrammes de séquence des principaux scénarios. Nous présentons ensuite la modélisation statique (modèle de données, collection vectorielle, dictionnaire de données) et les architectures logicielle et matérielle.
+\section{Architecture globale du système}
+L'architecture du système repose sur une séparation stricte entre les données structurées (PostgreSQL), les données vectorielles (Qdrant), les calculs déterministes (Python) et la génération de langage (LLM). Le schéma suivant présente l'architecture complète, du message utilisateur à la réponse financière vérifiée.
+Utilisateur
+↓ Frontend — React + Vite
+↓ API Django REST — Query Intelligence Engine + SmartRouter
+↓ Chemin rapide                                StateGraph LangGraph (multi-hop) lecture directe — 0 appel LLM Plan     Dispatch      Evidence Builder
+Evidence Verifier      Analyse \& Commentaire
+↓ PostgreSQL                                               Qdrant KPI, marché, audit                                passages dense + sparse
+↓ Modèles externes — GPT-4o-mini · bge-m3 · qwen3.5 · qwen2.5-vl (Ollama)
+\par\medskip\noindent\textbf{Figure 1 · Architecture agentique et StateGraph du système HPS Finance Studio}\par\medskip
+L'architecture s'organise en cinq couches principales :
+\begin{itemize}\item 1. Entrée et compréhension de la requête : le Query Intelligence Engine nettoie, corrige et\end{itemize}
+analyse l'intention de la question. Le Query Normalizer identifie les KPI, années et entités. Le Superviseur choisit le chemin d'exécution.
+\begin{itemize}\item 2. Routage du superviseur : selon la nature de la question, le système emprunte un chemin\end{itemize}
+rapide (KPI direct, graphique simple, question documentaire) ou le StateGraph complet pour les analyses complexes.
+\begin{itemize}\item 3. StateGraph partagé : pour les questions multi-hop, un graphe d'états LangGraph orchestre\end{itemize}
+la planification, la validation du plan, le dispatch parallèle des tâches, la construction et la vérification des preuves, l'analyse comparative et le commentaire financier.
+\begin{itemize}\item 4. Pipeline RAG et stockage : la recherche hybride combine embeddings denses (BGE-M3) et\end{itemize}
+sparse (BM25) avec fusion RRF, reranking Jina et MMR.
+\begin{itemize}\item 5. Scripts et services supports : agents spécialisés ReAct, prompts versionnés, comparaison\end{itemize}
+inter-rapports, scraping boursier et observabilité.
+Les principes architecturaux fondamentaux sont :
+\begin{itemize}\item PostgreSQL contient les données structurées et l'audit.\end{itemize}
+\begin{itemize}\item Qdrant contient les passages et leurs vecteurs.\end{itemize}
+\begin{itemize}\item Les calculs financiers restent déterministes.\end{itemize}
+\begin{itemize}\item Le LLM n'est jamais la source d'un chiffre financier.\end{itemize}
+\begin{itemize}\item Une valeur absente reste absente, sans approximation.\end{itemize}
+\begin{itemize}\item Une preuve conserve document, année, page, citation et statut vérifié.\end{itemize}
+\section{Architecture du workflow multi-agents (LangGraph)}
+Le workflow multi-hop constitue le c\oe{}ur du système pour les questions complexes. Il utilise un StateGraph LangGraph partagé (MultiHopGraphState) que chaque n\oe{}ud enrichit progressivement.
+Plan (GPT-4o-mini)
+↓ Validate Plan         invalide → Repair Plan → revalide
+↓ Dispatch parallèle
+financial\_series\_tool       retriever\_tool       market\_data\_tool    calculator\_tool
+↓ Evidence Builder
+↓ Evidence Verifier              insuffisant → recherche ciblée (retry unique)
+↓ Comparative Analysis Engine
+↓ Financial Commentary
+↓ Chart Tool     Executive Summary          Report Planner
+\par\medskip\noindent\textbf{Figure 2 · Workflow LangGraph d'analyse financière HPS}\par\medskip
+Le workflow suit les étapes suivantes :
+\begin{itemize}\item 1. Plan : GPT-4o-mini produit un plan JSON de 2 à 6 tâches atomiques.\end{itemize}
+\begin{itemize}\item 2. Validate Plan : le code rejette les types, KPI, années et concepts non demandés.\end{itemize}
+\begin{itemize}\item 3. Repair Plan : si le plan est invalide, il est corrigé puis revalidé.\end{itemize}
+\begin{itemize}\item 4. Dispatch parallèle : ThreadPoolExecutor lance les étapes indépendantes en parallèle\end{itemize}
+(séries financières, recherche documentaire, données de marché, calculs, valorisation).
+\begin{itemize}\item 5. Evidence Builder : normalise, fusionne et déduplique les preuves collectées.\end{itemize}
+\begin{itemize}\item 6. Evidence Verifier : contrôle la couverture, la provenance, les conflits et les données\end{itemize}
+manquantes. Il peut lancer un retry ciblé unique.
+\begin{itemize}\item 7. Analyse : si les preuves sont suffisantes, le Comparative Analysis Engine calcule écarts,\end{itemize}
+CAGR, tendances et prépare les séries graphiques. Pour les écarts non expliqués, il peut lancer jusqu'à deux recherches documentaires ciblées.
+\begin{itemize}\item 8. Financial Commentary : rédaction professionnelle strictement limitée aux preuves validées.\end{itemize}
+\begin{itemize}\item 9. Chart : graphique optionnel sur la série validée.\end{itemize}
+\begin{itemize}\item Executive Summary : synthèse décisionnelle pour les demandes de direction.\end{itemize}
+10.
+\begin{itemize}\item Report Planner / Financial Report Generator : pour les demandes de rapport, avec étape\end{itemize}
+11. Human-in-the-Loop.
+\section{Modélisation dynamique}
+\subsubsection{Diagramme de séquence : Question financière simple}
+Le scénario d'une question simple (ex. « Quel était le chiffre d'affaires de HPS en 2024 ? ») suit le chemin rapide sans appel LLM :
+Utilisateur → Frontend : saisit la question Frontend → API /api/ask : POST \{question, agent: "multi"\} API → Query Intelligence : nettoyage, correction, entités Query Intelligence → SmartRouter : intention = KPI simple SmartRouter → PostgreSQL : SELECT FinancialMetric WHERE kpi='revenue' AND year=2024 PostgreSQL → SmartRouter : valeur, unité, page, citation SmartRouter → API : réponse + sources + elapsed (0 appel LLM) API → Frontend : affiche réponse + sources cliquables Frontend → Utilisateur : chiffre d'affaires 2024 avec page et rapport source
+\par\medskip\noindent\textbf{Figure 5 · Diagramme de séquence — Question financière simple}\par\medskip
+\subsubsection{Diagramme de séquence : Analyse multi-hop}
+Le scénario d'une question complexe (ex. « Comment l'expansion internationale influence-t-elle le CA entre 2021 et 2025 ? ») emprunte le StateGraph complet :
+Utilisateur → Frontend : saisit la question complexe Frontend → API /api/ask : POST \{question, agent: "multi"\} API → Query Intelligence : nettoyage, correction, entités, intention Query Intelligence → SmartRouter : relation complexe, ≥ 2 thèmes → multi-hop SmartRouter → StateGraph : lancement du workflow StateGraph → Planner (GPT-4o-mini) : produit plan JSON (3-5 tâches) StateGraph → Plan Validator : vérifie types, KPI, années StateGraph → Dispatch Parallèle : ├→ financial\_series\_tool : série CA 2021-2025 ├→ retriever\_tool : passages sur expansion internationale └→ calculator\_tool : variations et CAGR Dispatch → Evidence Builder : normalise et déduplique les preuves Evidence Builder → Evidence Verifier : couverture, conflits, sources Evidence Verifier → Comparative Analysis : écarts, tendances, facteurs Comparative Analysis → Financial Commentary (GPT-4o-mini) : rédige l'analyse Financial Commentary → Chart Tool : graphique sur la série StateGraph → API : réponse + pack de preuves + graphique + timings API → Frontend : affiche analyse complète avec sources et graphique
+\par\medskip\noindent\textbf{Figure 6 · Diagramme de séquence — Analyse multi-hop}\par\medskip
+\subsubsection{Diagramme de séquence : Génération de rapport}
+Utilisateur → Frontend : "Génère un rapport PDF détaillé 2021-2025" Frontend → API : POST /api/ask API → StateGraph : exécute l'analyse complète (preuves, comparatif, commentaire) StateGraph → Report Planner : inspecte l'Analysis Package Report Planner → Frontend : propose profil, sections, options Frontend → Utilisateur : affiche la configuration Human-in-the-Loop Utilisateur → Frontend : choisit profil, active/retire sections, valide Frontend → API : POST /api/reports/generate \{configuration\} API → Financial Report Generator : assemble preuves + commentaire + graphiques Financial Report Generator → API : brouillon du rapport API → Frontend : affiche le brouillon Utilisateur → Frontend : "Valider et exporter en PDF" Frontend → API : POST /api/reports/export-pdf API → reportlab : génère le PDF avec charte HPS API → Frontend : URL du PDF téléchargeable
+\par\medskip\noindent\textbf{Figure 7 · Diagramme de séquence — Génération de rapport PDF}\par\medskip
+\section{Modélisation statique}
+\subsubsection{Modèle de données (PostgreSQL)}
+La base de données PostgreSQL comporte six entités principales :
+\begin{itemize}\item Document : métadonnées des rapports (URL, chemin, hash SHA-256, statut,\end{itemize}
+date d'ingestion).
+\begin{itemize}\item FinancialMetric : KPI extraits (nom, année, valeur, unité, scope, méthode d'extraction,\end{itemize}
+fiabilité, page, section, citation).
+\begin{itemize}\item MarketData : données boursières horodatées (cours, capitalisation, P/E, EPS, beta,\end{itemize}
+dividende, range 52 semaines).
+\begin{itemize}\item Conversation : historique des conversations utilisateur.\end{itemize}
+\begin{itemize}\item AgentInteraction : interactions agent avec outils appelés et résultats.\end{itemize}
+\begin{itemize}\item ToolCall : audit détaillé de chaque appel d'outil.\end{itemize}
+Modèles supplémentaires : QABenchmark (questions de référence), ScrapingLog (historique du scraper).
+\subsubsection{Collection vectorielle (Qdrant)}
+La collection active report\_chunks\_v2 dans Qdrant contient pour chaque passage :
+\begin{itemize}\item Un vecteur dense BGE-M3 (1024 dimensions).\end{itemize}
+\begin{itemize}\item Un vecteur sparse BM25.\end{itemize}
+\begin{itemize}\item Les métadonnées : document\_id, year, document\_type, language, page\_number,\end{itemize}
+section, section\_type, scope, is\_table, content\_text.
+Au 6 août 2026 : 52 documents ingérés, 11 375 passages vectorisés, couvrant la période 2007-2026.
+\subsubsection{Dictionnaire de données}
+\par\medskip\noindent\textbf{Tableau 7 · Dictionnaire de données — Document}\par\medskip
+Colonne             Type                Obligatoire       Clé                Description
+id                  INTEGER             Oui               PK                 Identifiant auto-incrémenté
+title               VARCHAR(500)        Oui               —                  Titre du document
+url                 TEXT                Non               —                  URL source du PDF
+file\_path            VARCHAR(500)        Oui               —                  Chemin local du fichier
+sha256\_hash         CHAR(64)            Oui               UNIQUE             Hash de déduplication
+year                INTEGER             Oui               —                  Année du rapport
+document\_type       VARCHAR(100)        Oui               —                  Type (rapport annuel, semestriel, etc.)
+status              VARCHAR(20)         Oui               —                  Statut (pending, ingested)
+ingested\_at         TIMESTAMP           Non               —                  Date d'ingestion
+\par\medskip\noindent\textbf{Tableau 8 · Dictionnaire de données — FinancialMetric}\par\medskip
+Colonne              Type             Obligatoire     Clé                     Description
+id                   INTEGER          Oui             PK                      Identifiant
+document\_id          INTEGER          Oui             FK → Document           Rapport source
+metric\_name          VARCHAR(100)     Oui             —                       Nom du KPI (revenue, ebitda, etc.)
+year                 INTEGER          Oui             —                       Année de l'exercice
+value                DECIMAL          Oui             —                       Valeur numérique du KPI
+unit                 VARCHAR(20)      Oui             —                       Unité (MAD, \%, ratio)
+scope                VARCHAR(50)      Non             —                       Périmètre (consolidé, mère, groupe)
+extraction\_method    VARCHAR(20)      Oui             —                       regex, llm ou computed
+reliable             BOOLEAN          Oui             —                       Fiabilité validée
+quality\_note         TEXT             Non             —                       Note de nettoyage
+page\_number          INTEGER          Non             —                       Page source dans le PDF
+citation             TEXT             Non             —                       Citation exacte du document
+\par\medskip\noindent\textbf{Tableau 9 · Dictionnaire de données — MarketData}\par\medskip
+Colonne                  Type                  Obligatoire                 Description
+id                       INTEGER               Oui                         Identifiant (PK)
+price                    DECIMAL               Oui                         Cours de l'action
+market\_cap               DECIMAL               Non                         Capitalisation boursière
+pe\_ratio                 DECIMAL               Non                         Price-to-Earnings ratio
+eps                      DECIMAL               Non                         Earnings per share
+beta                     DECIMAL               Non                         Coefficient beta
+dividend\_yield           DECIMAL               Non                         Rendement du dividende
+fetched\_at               TIMESTAMP             Oui                         Date de récupération
+source\_url               TEXT                  Oui                         URL de la source
+\section{Architecture logicielle}
+Le système adopte une architecture trois-tiers :
+\begin{itemize}\item Couche présentation : application React 18 avec Vite 5, communiquant avec le backend\end{itemize}
+via un proxy Vite (pas de CORS).
+\begin{itemize}\item Couche métier : API Django REST Framework exposant les endpoints /api/ask,\end{itemize}
+/api/dashboard, /api/documents, /api/reports. L'orchestration agentique (LangGraph, LangChain) et les outils financiers déterministes résident dans documents/services/agent/.
+\begin{itemize}\item Couche données : PostgreSQL 16 pour les données structurées et l'audit ; Qdrant pour les\end{itemize}
+passages vectorisés.
+\par\medskip\noindent\textbf{Figure 8 · Architecture logicielle du système}\par\medskip
+┌─────────────────────────────────────────────────┐ │                   FRONTEND (React + Vite)                            │ │    HomePage │ ChatPage │ DocumentsPage │ Evidence                    │ └──────────────────────┬──────────────────────────┘ │ Proxy /api ┌──────────────────────▼──────────────────────────┐ │                   BACKEND (Django REST)                                  │ │    views.py → SmartRouter → Agents / StateGraph                      │ │    ┌─────────────────────────────────────────┐                       │ │    │ services/agent/                                           │         │ │    │   tools.py │ specialists.py │ supervisor                  │         │ │    │   multi\_hop │ evidence │ comparative                      │         │ │    │   commentary │ executive │ report\_gen                     │         │ │    └─────────────────────────────────────────┘                       │ └────────┬─────────────────────────┬───────────────┘ │                                   │ ┌────────▼────────┐           ┌────────▼────────┐ │    PostgreSQL 16     │      │          Qdrant            │ │    Documents, KPI │         │       report\_chunks        │ │    Market, Audit     │      │       dense + sparse │ └─────────────────┘           └─────────────────┘
+\section{Architecture matérielle}
+L'infrastructure repose sur deux machines reliées par un réseau privé Tailscale :
+\par\medskip\noindent\textbf{Figure 9 · Architecture matérielle et réseau}\par\medskip
+┌──────────────────────────┐                        ┌──────────────────────────┐ │          Mac (Client)           │                 │      PC (Serveur GPU)     │ │                                 │                 │                           │ │    Django + DRF                 │                 │   Ollama                  │ │    React + Vite                 │     Tail-       │     ├ bge-m3 (embeddings) │
+│    PostgreSQL (Docker)         │◄──scale─►│          ├ qwen3.5:9b (texte) │ │    Qdrant (Docker)             │   VPN      │       └ qwen2.5vl:7b (vis.) │ │    Docling + RapidOCR          │            │                             │ │    FastEmbed (BM25)            │            │   Port 11434                │ │    Jina Reranker               │            │                             │ └──────────────────────────┘                  └──────────────────────────┘ │ ▼ API OpenAI-compatible (GPT-4o-mini : raisonnement et synthèse)
+\section{Conclusion}
+Ce chapitre a présenté la conception complète du système, de l'architecture globale au modèle de données en passant par les workflows agentiques et les diagrammes de séquence. L'architecture modulaire permet une évolution incrémentale du système. Le chapitre suivant détaille la réalisation concrète et les résultats obtenus.
+\chapter{Réalisation du système}
+\section{Introduction}
+Ce chapitre présente la mise en \oe{}uvre concrète du système HPS Finance Studio. Nous détaillons l'environnement matériel et logiciel utilisé, les principales interfaces graphiques développées, puis les résultats d'évaluation obtenus sur les benchmarks de retrieval et de réponse.
+\section{Environnement de développement}
+\subsubsection{Environnement matériel}
+\begin{itemize}\item Mac (client) : héberge Django, PostgreSQL, Qdrant, React, Docling, FastEmbed et\end{itemize}
+Jina Reranker.
+\begin{itemize}\item PC distant (serveur GPU) : héberge Ollama avec les trois modèles d'IA (bge-m3,\end{itemize}
+qwen3.5:9b, qwen2.5vl:7b), accessible via Tailscale sur le port 11434.
+\subsubsection{Environnement logiciel}
+\par\medskip\noindent\textbf{Tableau 2 · Stack technologique du projet}\par\medskip
+Domaine                   Technologie                                 Utilisation
+Backend                   Django 6, DRF                               ORM, API REST, admin
+Frontend                  React 18, Vite 5                            Accueil, Chat, Documents
+Base structurée           PostgreSQL 16                               Documents, KPI, marché, audit
+Base vectorielle          Qdrant                                      Chunks dense et sparse
+Parsing PDF               Docling, RapidOCR                           Structure, tableaux, OCR
+Orchestration             LangGraph / LangChain                       Agents ReAct, outils, routage
+Graphiques                matplotlib                                  PNG déterministes
+Export PDF                reportlab                                   Rapports financiers PDF
+Réseau privé              Tailscale                                   VPN Mac ↔ PC
+Conteneurs                Docker Compose                              PostgreSQL et Qdrant
+\par\medskip\noindent\textbf{Tableau 3 · Modèles d'IA utilisés}\par\medskip
+Modèle                                       Rôle                                                Hébergement
+bge-m3                                       Embeddings denses (1024 dim)                        Ollama distant
+Qdrant/bm25 (FastEmbed)                      Recherche lexicale sparse                           Mac local
+jina-reranker-v2-base-multilingual           Reclassement cross-encoder FR/EN                    Mac local
+GPT-4o-mini                                  Raisonnement, plan, synthèse                        API OpenAI
+qwen3.5:9b                                   Fallback texte, extraction locale                   Ollama distant
+qwen2.5vl:7b                                 Extraction visuelle de pages PDF                    Ollama distant
+\section{Principales interfaces graphiques}
+L'interface utilisateur a été développée en React 18 avec Vite 5 et comprend trois pages principales :
+Page d'accueil : elle affiche le cours de l'action HPS, la variation, le chiffre d'affaires, les indicateurs clés, les sources et un accès direct au chat. Elle donne une vue d'ensemble de la santé financière de l'entreprise.
+Page Chat : c'est l'interface principale d'interaction. L'utilisateur saisit sa question en langage naturel et reçoit une réponse structurée avec les sources cliquables, les outils utilisés et le temps de calcul. Les réponses peuvent inclure des tableaux Markdown, des graphiques (avec sélecteur de type et de couleurs) et des références documentaires. Le chat conserve l'historique et propose des questions populaires. Le Report Planner s'intègre dans cette même interface pour la configuration et la génération de rapports.
+Page Documents : elle affiche le catalogue des documents ingérés avec leurs statistiques (52 documents, 11 375 passages). L'utilisateur peut importer de nouveaux PDF, filtrer par année et par statut, et ouvrir l'aperçu d'un document. Le panneau EvidencePanel permet de naviguer dans les pages du PDF source, de zoomer et de voir la citation exacte surlignée.
+\par\medskip\noindent\textbf{Figure 10 · Page d'accueil — cours HPS, indicateurs clés et accès au chat}\par\medskip
+\par\medskip\noindent\textbf{Figure 11 · Page Chat — réponse structurée avec sources et graphique}\par\medskip
+\par\medskip\noindent\textbf{Figure 12 · Page Documents — catalogue et EvidencePanel}\par\medskip
+\section{Évaluation et résultats}
+Outils financiers
+\par\medskip\noindent\textbf{Tableau 11 · Outils financiers du système}\par\medskip
+Outil                                Fonction
+retriever\_tool                       Recherche avancée avec passages et pages
+kpi\_tool                             Consultation des KPI structurés fiables
+financial\_series\_tool                 Série annuelle citée
+compare\_metric\_tool                  Comparaison multi-années contrôlée
+calculator\_tool                      Growth, CAGR, ratio, somme, moyenne
+market\_data\_tool                     Dernier snapshot boursier horodaté
+valuation\_tool                       EV/EBITDA et Altman Z
+chart\_tool                           Rendu matplotlib vers PNG
+Couverture des KPI
+\par\medskip\noindent\textbf{Tableau 13 · Couverture des KPI fiables (2007-2025)}\par\medskip
+KPI                                                                Années        Couverture
+revenue                                                                19          100 \%
+assets                                                                 19          100 \%
+equity                                                                 19          100 \%
+net\_income                                                             18          94,7 \%
+roe / roa / net\_margin                                                 18          94,7 \%
+ebit / operating\_margin                                                16          84,2 \%
+ebitda / ebitda\_margin                                                 10          52,6 \%
+net\_debt                                                                5          26,3 \%
+Benchmark de retrieval
+Le benchmark a été réalisé sur 58 questions quantitatives et 6 questions qualitatives, en mode - -search-all --targeted, k=5 :
+\par\medskip\noindent\textbf{Tableau 12 · Résultats du benchmark de retrieval}\par\medskip
+Métrique                                                     Hybrid              Advanced
+Quantitatif P@1                                              68,2 \%               81,0 \%
+Quantitatif P@3                                              97,7 \%               100 \%
+Quantitatif MRR                                               0,822               0,894
+Qualitatif P@5                                               66,7 \%               33,3 \%
+Qualitatif MRR                                                0,367               0,200
+La recherche avancée (avec reformulations, reranking et MMR) améliore significativement les résultats quantitatifs, atteignant 100 \% de Precision@3 et un MRR de 0,894.
+Benchmark LLM (multi-hop)
+Cinq questions multi-hop réelles ont été évaluées le 10 août 2026 :
+\par\medskip\noindent\textbf{Tableau 14 · Benchmark GPT-4o-mini vs Qwen3.5 9B}\par\medskip
+Mesure                                                    GPT-4o-mini        Qwen3.5 9B
+Temps total moyen                                            33,78 s           37,49 s
+Temps total médian                                           27,02 s           36,56 s
+Synthèse médiane                                              6,92 s           21,27 s
+Tokens de sortie moyens                                         708              939
+Citations rapport+page                                          7,0              0,0
+Réponses en français                                            5/5              2/5
+GPT-4o-mini offre une meilleure qualité de synthèse (citations systématiques, respect de la langue) avec une latence comparable. Qwen3.5 9B sert de fallback fiable mais ne cite pas systématiquement ses sources.
+\section{Conclusion}
+Ce chapitre a présenté la réalisation concrète du système HPS Finance Studio. L'environnement de développement hybride (Mac + PC distant via Tailscale) a permis de tirer parti des ressources GPU pour les modèles d'IA tout en conservant une architecture de développement agile. Les résultats de benchmark montrent des performances solides, en particulier sur le retrieval avancé (100 \% de Precision@3) et la qualité de synthèse de GPT-4o-mini.
+\chapter*{Conclusion générale}\addcontentsline{toc}{chapter}{Conclusion générale}
+Ce projet de stage avait pour objectif de concevoir, réaliser et évaluer un analyste financier intelligent appliqué aux rapports financiers de HPS. Le système développé, HPS Finance Studio, combine le RAG (Retrieval-Augmented Generation), une architecture multi-agents orchestrée par LangGraph et des outils de calcul déterministes pour offrir un assistant d'analyse financière fiable et traçable.
+Les principales contributions de ce travail sont :
+\begin{itemize}\item Un pipeline complet d'acquisition, de parsing (avec conservation des tableaux) et\end{itemize}
+d'indexation hybride (dense + sparse) de 52 rapports financiers couvrant la période 2007-2026.
+\begin{itemize}\item Un système d'extraction structurée des KPI avec double voie (textuelle et visuelle),\end{itemize}
+validation Pydantic et nettoyage réversible, aboutissant à 338 lignes KPI fiables sur 479.
+\begin{itemize}\item Une architecture agentique avec routage intelligent (SmartRouter) qui élimine les appels LLM\end{itemize}
+inutiles pour les questions simples et orchestre un workflow multi-hop complet pour les analyses complexes.
+\begin{itemize}\item Un pipeline de vérification des preuves (Evidence Builder → Evidence Verifier) qui garantit la\end{itemize}
+couverture et la cohérence avant toute synthèse.
+\begin{itemize}\item Des moteurs spécialisés d'analyse comparative, de commentaire financier, de vérification du\end{itemize}
+discours du management et de comparaison des perspectives.
+\begin{itemize}\item Un générateur de rapports PDF conversationnel avec étape Human-in-the-Loop.\end{itemize}
+\begin{itemize}\item Une interface React complète avec chat, graphiques, sources cliquables et aperçu PDF.\end{itemize}
+Les résultats d'évaluation confirment la pertinence de l'approche : 100 \% de Precision@3 sur le benchmark quantitatif avec la recherche avancée, et des analyses multi-hop exécutées en moins de 40 secondes avec citations systématiques des sources.
+Toutefois, certaines limites subsistent :
+\begin{itemize}\item La couverture de certains KPI reste incomplète (dette nette : 26,3 \%, EBITDA : 52,6 \%).\end{itemize}
+\begin{itemize}\item Le périmètre comptable (société mère vs consolidé) reste parfois ambigu.\end{itemize}
+\begin{itemize}\item Le benchmark qualitatif (6 questions) est insuffisant pour tirer des conclusions robustes.\end{itemize}
+\begin{itemize}\item L'application n'intègre pas encore d'authentification ni de rate limiting pour un déploiement\end{itemize}
+multi-utilisateur.
+\begin{itemize}\item Le streaming de tokens et la containerisation complète restent à implémenter.\end{itemize}
+Les perspectives d'amélioration incluent le benchmark complet des 115 questions, l'extension de la couverture KPI par extraction visuelle ciblée, l'ajout d'une queue d'ingestion automatique après upload, la containerisation Docker et l'intégration d'exports Word et PowerPoint.
+Ce projet nous a permis de mobiliser et d'approfondir des compétences en intelligence artificielle, en traitement du langage naturel, en architecture logicielle et en développement full- stack, tout en apportant une solution concrète à un besoin réel d'analyse financière automatisée.
+\chapter*{Bibliographie et nétographie}\addcontentsline{toc}{chapter}{Bibliographie et nétographie}
+Bibliographie
+[1] Lewis, P., Perez, E., Piktus, A., et al. « Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks », NeurIPS, 2020. [2] Yao, S., Zhao, J., Yu, D., et al. « ReAct: Synergizing Reasoning and Acting in Language Models », ICLR, 2023. [3] Chen, J., Xiao, S., Zhang, P., et al. « BGE M3-Embedding: Multi-Lingual, Multi-Functionality, Multi- Granularity Text Embeddings Through Self-Knowledge Distillation », arXiv, 2024. [4] LangChain Documentation. « LangGraph: Building Stateful, Multi-Actor Applications with LLMs », 2024. [5] Roques, P. « UML 2 par la pratique — Études de cas et exercices corrigés », 5ème édition, Eyrolles, 2006.
+Nétographie
+[6] https://www.hps-worldwide.com/ — Site officiel de HPS, source des rapports financiers. [7] https://qdrant.tech/documentation/ — Documentation de Qdrant, moteur de recherche vectorielle. [8] https://docs.djangoproject.com/ — Documentation officielle de Django. [9] https://python.langchain.com/docs/ — Documentation de LangChain et LangGraph. [10] https://ollama.ai/ — Ollama, serveur de modèles d'IA local. [11] https://platform.openai.com/docs/ — Documentation de l'API OpenAI. [12] https://stockanalysis.com/ — Source des données boursières HPS. [13] https://tailscale.com/kb/ — Documentation de Tailscale (VPN mesh). [14] https://ds4sd.github.io/docling/ — Documentation de Docling (parsing PDF).
+ANNEXES
+\chapter*{Annexe A : KPI reconnus par le système}\addcontentsline{toc}{chapter}{Annexe A : KPI reconnus par le système}
+\par\medskip\noindent\textbf{Tableau 10 · KPI reconnus par le système}\par\medskip
+KPI                                                   Description
+revenue                                               Chiffre d'affaires
+net\_income                                            Résultat net
+Résultat avant intérêts, impôts, dépréciation et ebitda amortissement
+ebit                                                  Résultat d'exploitation
+assets / liabilities / equity                         Total actif / passif / capitaux propres
+cash / cash\_flow                                       Trésorerie / flux de trésorerie
+current\_assets / current\_liabilities                  Actif circulant / passif circulant
+working\_capital / net\_debt                            Fonds de roulement / dette nette
+roe / roa                                             Return on Equity / Return on Assets
+operating\_margin / net\_margin / Marges opérationnelle, nette et EBITDA ebitda\_margin
+ev / ev\_ebitda / altman\_z                             Valeur d'entreprise, EV/EBITDA, score Altman Z
+\chapter*{Annexe B : Formules financières utilisées}\addcontentsline{toc}{chapter}{Annexe B : Formules financières utilisées}
+Variation (\%) = (finale − initiale) / |initiale| × 100
+CAGR = (finale / initiale)^(1 / n) − 1
+Marge nette = résultat net / chiffre d'affaires × 100
+Marge opérationnelle = EBIT / chiffre d'affaires × 100
+Marge EBITDA = EBITDA / chiffre d'affaires × 100
+ROE = résultat net / capitaux propres × 100
+ROA = résultat net / total actif × 100
+Fonds de roulement = actif circulant − passif circulant
+Dette nette = dette financière brute − trésorerie
+Valeur d'entreprise = capitalisation boursière + dette nette
+EV/EBITDA = valeur d'entreprise / EBITDA
+\section{Arborescence du projet}\begin{verbatim}
+├── README.md
+├── docker-compose.yml
+├── data/
+│    ├── raw_pdfs/                    # PDF classés par année
+│    └── generated_charts/            # PNG de chart_tool
+├── scripts/
+│   └── scrape_market_data_cron.sh
+├── backend/
+│   ├── manage.py
+│    ├── requirements.txt
+│    ├── config/
+│    │   ├── settings.py
+│    │   └── urls.py
+│    └── documents/
+│        ├── models.py
+│        ├── views.py
+│        ├── management/commands/
+│        │    ├── scrape_reports.py
+│        │    ├── ingest_v2.py
+│        │    ├── extract_kpi.py
+│        │    ├── clean_kpis.py
+│        │   └── compute_ratios.py
+│        └── services/
+│             ├── retrieval.py
+│             ├── market_data.py
+│             └── agent/
+│                 ├── tools.py
+│                  ├── multi_hop_workflow.py
+│                  ├── state_graph_workflow.py
+│                  ├── evidence_builder.py
+│                  ├── evidence_verifier.py
+│                  ├── comparative_analysis.py
+│                  ├── financial_commentary.py
+│                  ├── executive_summary.py
+│                  └── agents/
+│                      ├── specialists.py
+│                      └── supervisor.py
+└── frontend/
+├── package.json
+├── vite.config.js
+└── src/
+├── App.jsx
+├── pages/
+│    ├── HomePage.jsx
+│    ├── ChatPage.jsx
+│    └── DocumentsPage.jsx
+HPS-FINANCE-STUDIO/
+└── components/
+├── Sidebar.jsx
+└── EvidencePanel.jsx
+\end{verbatim}
+\chapter*{Annexe D : Tests manuels recommandés}\addcontentsline{toc}{chapter}{Annexe D : Tests manuels recommandés}
+\begin{itemize}\item 1. Quel était le chiffre d'affaires de HPS en 2024 ?\end{itemize}
+\begin{itemize}\item 2. Donne le résultat net des quatre dernières années disponibles.\end{itemize}
+\begin{itemize}\item 3. Compare le chiffre d'affaires entre 2019 et 2025 avec variation et CAGR.\end{itemize}
+\begin{itemize}\item 4. Quelle était la marge nette de HPS en 2023 ?\end{itemize}
+\begin{itemize}\item 5. Donne le cours, la capitalisation, le PER et la date de récupération.\end{itemize}
+\begin{itemize}\item 6. Que disent les rapports sur la stratégie RSE de HPS ?\end{itemize}
+\begin{itemize}\item 7. Comment l'expansion internationale influence-t-elle le CA entre 2021 et 2025 ?\end{itemize}
+\begin{itemize}\item 8. Fais une courbe bleue du chiffre d'affaires entre 2019 et 2025.\end{itemize}
+\begin{itemize}\item 9. Compare le discours du management sur la croissance entre 2022 et 2025.\end{itemize}
+\begin{itemize}\item \end{itemize}
+10. Génère un rapport PDF détaillé sur 2021-2025.
+\end{document}

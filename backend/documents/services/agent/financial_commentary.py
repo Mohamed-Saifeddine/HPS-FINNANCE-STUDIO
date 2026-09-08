@@ -98,7 +98,9 @@ def commentary_detail_level(question: str) -> str:
         return "detailed"
     if _EXECUTIVE_RE.search(question or ""):
         return "executive"
-    return "standard"
+    # Commentary is reached for analytical/composed requests; simple lookups
+    # are already served by deterministic fast paths.
+    return "detailed"
 
 
 def _source_reference(source: dict[str, Any]) -> str | None:
@@ -219,10 +221,9 @@ def build_commentary_brief(
             key = (" ".join((explanation.get("statement") or "").split()), references)
             comparative_drivers.setdefault(key, explanation)
         drivers = list(comparative_drivers.values())
-        # Un comparative commentary can only use passages explicitly mapped
-        # to a variance. Other retrieved passages remain auditable sources but
-        # are not synthesis context and cannot leak into a causal explanation.
-        context = []
+        # Keep non-causal report passages as documentary context. They enrich
+        # the response when clearly labelled as context, while only the mapped
+        # explanations above may justify a causal statement.
     conflicts = [
         {
             "subject": conflict.get("subject"),
@@ -736,7 +737,7 @@ def generate_financial_commentary(
         DETAIL_LEVEL=brief["detail_level"],
         COMMENTARY_BRIEF=json.dumps(brief, ensure_ascii=False),
     )
-    token_budget = {"executive": 500, "standard": 1000, "detailed": 1600}[brief["detail_level"]]
+    token_budget = {"executive": 700, "standard": 1600, "detailed": 2800}[brief["detail_level"]]
     try:
         call = chat(
             [{"role": "user", "content": prompt}],

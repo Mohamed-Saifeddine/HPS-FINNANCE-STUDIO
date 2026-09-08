@@ -190,7 +190,8 @@ _FINANCIAL_CORE_KEYWORDS = re.compile(
 # with plain numbers instead of ever generating the image.
 _CHART_KEYWORDS = re.compile(
     r"graphique|graphe|diagramme|chart|visualis|camembert|courbe|histogramme|"
-    r"\bbarres?\b|\bbar\b|\bpie\b|\baire\b|\barea\b|\bline\b|\bhorizontal\s+bar",
+    r"\bbarres?\b|\bbar\b|\bpie\b|\baire\b|\barea\b|"
+    r"\blines?\s+charts?\b|\bgraphiques?\s+en\s+lignes?\b|\bhorizontal\s+bar",
     re.IGNORECASE,
 )
 

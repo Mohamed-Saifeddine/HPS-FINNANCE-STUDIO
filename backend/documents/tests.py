@@ -74,6 +74,8 @@ from documents.services.agent.state_graph_workflow import (
     _executive_summary_node,
     _financial_report_node,
     _financial_commentary_node,
+    _align_comparative_chart_series,
+    _compatible_comparative_chart_series,
     _plan_node,
     _route_after_financial_commentary,
     _management_claim_verification_node,
@@ -615,7 +617,7 @@ class FinancialCommentaryTests(SimpleTestCase):
         self.assertEqual(commentary_detail_level("Fais un résumé bref"), "executive")
         self.assertEqual(commentary_detail_level("Fais une analyse détaillée"), "detailed")
         self.assertEqual(commentary_detail_level("Compare les KPI en détail"), "detailed")
-        self.assertEqual(commentary_detail_level("Analyse les résultats"), "standard")
+        self.assertEqual(commentary_detail_level("Analyse les résultats"), "detailed")
 
     def test_brief_separates_context_from_documented_drivers(self):
         context_brief = build_commentary_brief(
@@ -2178,6 +2180,9 @@ class FinancialReportGeneratorTests(SimpleTestCase):
         self.assertTrue(should_generate_financial_report(
             "Génère un rapport PDF avec graphiques et sources."
         ))
+        self.assertTrue(should_generate_financial_report("Générer un rapport sur HPS."))
+        self.assertTrue(should_generate_financial_report("Fait un rapport détaillé."))
+        self.assertTrue(should_generate_financial_report("Faire un rapport."))
         self.assertFalse(should_generate_financial_report(
             "Donne-moi le chiffre d'affaires du rapport 2024."
         ))
@@ -2213,6 +2218,19 @@ class FinancialReportGeneratorTests(SimpleTestCase):
         self.assertEqual(brief["references"][0]["reference"], "Rapport Annuel 2024, page 70")
         self.assertNotIn("retrieval", brief)
 
+    def test_report_brief_removes_serialized_conversation_from_objective(self):
+        brief = build_financial_report_brief(
+            "Contexte conversationnel à conserver : ancien tableau et ancien texte. "
+            "Nouvelle demande : Génère un rapport détaillé sur HPS entre 2021 et 2025.",
+            commentary=self._commentary(),
+        )
+
+        self.assertEqual(
+            brief["objective"],
+            "Génère un rapport détaillé sur HPS entre 2021 et 2025.",
+        )
+        self.assertNotIn("ancien tableau", brief["objective"])
+
     def test_deterministic_report_has_professional_sections(self):
         brief = build_financial_report_brief(
             "Prépare un rapport financier",
@@ -2240,6 +2258,32 @@ class FinancialReportGeneratorTests(SimpleTestCase):
         self.assertIn("| 2024 | 1 204,3 M MAD | Rapport Annuel 2024, page 70 |", answer)
         self.assertIn("## Traçabilité et références documentaires", answer)
         self.assertIn("## Conclusion générale", answer)
+
+    def test_deterministic_report_filters_document_table_of_contents_noise(self):
+        brief = {
+            "title": "Rapport HPS",
+            "objective": "Faire un rapport financier.",
+            "report_plan": {
+                "sections": [
+                    {"id": "executive_summary", "selected": True},
+                    {"id": "conclusion", "selected": True},
+                ],
+                "options": {},
+            },
+            "executive_summary": (
+                "Élément utile.\n"
+                "- Mentions obligatoires dans le rapport de gestion | "
+                "Pages du rapport financier annuel |--------------------|\n"
+                "Conclusion utile."
+            ),
+        }
+
+        answer = deterministic_financial_report(brief)
+
+        self.assertIn("Élément utile", answer)
+        self.assertIn("Conclusion utile", answer)
+        self.assertNotIn("Mentions obligatoires", answer)
+        self.assertNotIn("--------------------", answer)
 
     def test_metric_tables_are_generated_for_non_revenue_kpis(self):
         table = _metric_tables_markdown([{
@@ -2358,6 +2402,21 @@ class FinancialReportGeneratorTests(SimpleTestCase):
                 self.assertTrue(answer.startswith("# "))
                 self.assertIn("## Conclusion générale", answer)
                 self.assertNotIn("## Plan de rapport proposé", answer)
+
+    def test_ready_claim_and_explainability_sections_are_preselected(self):
+        plan = build_report_plan(
+            "Génère un rapport PDF et vérifie les affirmations du management.",
+            title="Rapport HPS",
+            key_metrics=[],
+            available_sections={"claims": True, "explainability": True},
+        )
+        selected = {
+            section["id"] for section in plan["sections"] if section["selected"]
+        }
+
+        self.assertIn("claims", selected)
+        self.assertIn("explainability", selected)
+        self.assertEqual(plan["options"]["format"], "pdf")
 
     def test_human_configuration_controls_generated_sections(self):
         prepared = prepare_financial_report(
@@ -2492,6 +2551,32 @@ class ReportHumanValidationApiTests(TestCase):
         }
         self.assertEqual(selected, {"executive_summary", "conclusion"})
 
+    def test_validation_rejects_silent_chart_omission_when_series_are_missing(self):
+        conversation = Conversation.objects.create(title="Rapport sans série")
+        prepared = prepare_financial_report("Prépare un rapport avec graphiques")
+        interaction = AgentInteraction.objects.create(
+            conversation=conversation, question="Prépare un rapport avec graphiques",
+            model_name="stategraph", plan={"workflow": {"financial_report": prepared}},
+            final_answer=prepared["answer"], sources=[], elapsed_seconds=0.1,
+        )
+
+        response = self.client.post(
+            "/api/reports/generate",
+            data=json.dumps({
+                "conversation_id": conversation.id,
+                "interaction_id": interaction.id,
+                "configuration": {
+                    "sections": ["charts", "conclusion"],
+                    "include_charts": True, "chart_type": "bar",
+                    "chart_colors": ["violet"], "format": "pdf",
+                },
+            }),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 422)
+        self.assertIn("aucune série KPI", response.json()["error"])
+
     @patch("documents.views.render_chart_tool")
     @patch("documents.services.agent.financial_report_generator.chat")
     def test_validation_generates_selected_charts_with_report(self, mocked_chat, mocked_chart):
@@ -2547,6 +2632,61 @@ class ReportHumanValidationApiTests(TestCase):
             list(interaction.tool_calls.order_by("step_order").values_list("tool_name", flat=True)),
             ["chart_tool", "financial_report_generator"],
         )
+
+    @patch("documents.views.render_chart_tool")
+    @patch("documents.services.agent.financial_report_generator.chat")
+    def test_validation_uses_comparative_chart_data_when_key_metrics_are_trend_only(
+        self, mocked_chat, mocked_chart
+    ):
+        mocked_chat.return_value = LLMCall(
+            content="# Rapport HPS\n\n## Conclusion générale\n\nConclusion validée.",
+            provider="openai", model="gpt-4o-mini", purpose="financial_report",
+            elapsed_seconds=0.2,
+        )
+        mocked_chart.return_value = {"path": "/api/chart-image/comparative-test.png"}
+        trend_metric = {
+            "metric": "revenue", "label": "Chiffre d'affaires",
+            "trend": {"direction": "croissante"},
+        }
+        comparative = {
+            "metrics": [trend_metric],
+            "chart_data": [{
+                "metric": "revenue", "label": "Chiffre d'affaires",
+                "labels": ["2023", "2024"], "values": [1191.5, 1204.3],
+            }],
+        }
+        commentary = {"brief": {"comparative_analysis": comparative}}
+        prepared = prepare_financial_report(
+            "Prépare un rapport avec graphique",
+            commentary=commentary,
+            comparative_analysis=comparative,
+        )
+        self.assertTrue(prepared["brief"]["report_plan"]["chart"]["available"])
+        conversation = Conversation.objects.create(title="Rapport graphique comparatif")
+        interaction = AgentInteraction.objects.create(
+            conversation=conversation, question="Prépare un rapport avec graphique",
+            model_name="stategraph", plan={"workflow": {"financial_report": prepared}},
+            final_answer=prepared["answer"], sources=[], elapsed_seconds=0.1,
+        )
+
+        response = self.client.post(
+            "/api/reports/generate",
+            data=json.dumps({
+                "conversation_id": conversation.id,
+                "interaction_id": interaction.id,
+                "configuration": {
+                    "sections": ["charts", "conclusion"], "format": "pdf",
+                    "include_charts": True, "chart_type": "bar",
+                    "chart_colors": ["violet"],
+                },
+            }),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("/api/chart-image/comparative-test.png", response.json()["answer"])
+        mocked_chart.assert_called_once()
+        self.assertEqual(mocked_chart.call_args.kwargs["labels"], ["2023", "2024"])
 
 
 class ManagementClaimVerificationTests(SimpleTestCase):
@@ -3118,6 +3258,14 @@ class StateGraphWorkflowTests(SimpleTestCase):
 
 
 class QueryPlanningTests(SimpleTestCase):
+    def test_report_exercise_wording_expands_every_year_in_range(self):
+        question = (
+            "Fais un rapport financier complet couvrant les exercices "
+            "2022 à 2025."
+        )
+
+        self.assertEqual(normalize_query(question)["years"], [2022, 2023, 2024, 2025])
+
     def test_french_word_latest_year_count_is_understood(self):
         self.assertEqual(
             extract_latest_year_count("Analyse les cinq dernières années"),
@@ -3142,6 +3290,41 @@ class QueryPlanningTests(SimpleTestCase):
             parse_chart_request("Fais des barres violettes du ROE"),
             {"chart_type": "bar", "colors": ["violet"], "color": "violet"},
         )
+
+    def test_document_table_line_does_not_trigger_a_chart(self):
+        question = (
+            "La comparaison porte sur les KPI communs aux deux rapports, "
+            "pas sur chaque ligne de toutes les annexes."
+        )
+
+        self.assertIsNone(parse_chart_request(question))
+        self.assertIsNone(_chart_request_details(question))
+        self.assertFalse(normalize_query(question)["requires_chart"])
+
+    def test_self_contained_show_evidence_request_does_not_inherit_old_chart_context(self):
+        question = (
+            "Affiche les preuves de l’affirmation suivante : « La croissance "
+            "de HPS en 2024 a été portée par le SaaS et l’intégration de CR2. » "
+            "Distingue les faits confirmés des interprétations."
+        )
+        resolved = _resolve_contextual_followup(
+            question,
+            [
+                {"role": "user", "content": "Compare les rapports 2023 et 2024."},
+                {
+                    "role": "assistant",
+                    "content": (
+                        "La comparaison ne prétend pas contrôler chaque ligne de "
+                        "toutes les annexes."
+                    ),
+                },
+            ],
+        )
+
+        self.assertEqual(resolved, question)
+        self.assertFalse(normalize_query(resolved)["requires_chart"])
+        self.assertTrue(should_verify_management_claim(resolved))
+        self.assertTrue(normalize_query(resolved)["requires_claim_verification"])
 
     def test_short_confirmation_inherits_previous_user_request(self):
         previous = (
@@ -3210,6 +3393,21 @@ class QueryPlanningTests(SimpleTestCase):
             [
                 {"role": "user", "content": "Quel est le chiffre d'affaires en 2023 ?"},
                 {"role": "assistant", "content": "1 191,5 M MAD"},
+            ],
+        )
+
+        self.assertEqual(resolved, question)
+
+    def test_complete_report_request_is_not_polluted_by_chat_history(self):
+        question = (
+            "Génère un rapport PDF détaillé sur HPS entre 2021 et 2025, "
+            "ajoute les graphiques disponibles et analyse les perspectives."
+        )
+        resolved = _resolve_contextual_followup(
+            question,
+            [
+                {"role": "user", "content": "Quel est le chiffre d'affaires 2024 ?"},
+                {"role": "assistant", "content": "Ancien tableau Markdown très long."},
             ],
         )
 
@@ -3403,13 +3601,13 @@ class KpiRetrievalFallbackTests(SimpleTestCase):
 
         self.assertEqual(
             resolved,
-            "Fais-moi un graphique pour ses valeurs. pour chiffre d'affaires",
+            "Fais-moi un graphique pour ses valeurs. pour chiffre d'affaires entre 2022 et 2024",
         )
 
         resolved_generic = _chart_followup_query("Fais-moi un graphe.", history)
         self.assertEqual(
             resolved_generic,
-            "Fais-moi un graphe. pour chiffre d'affaires",
+            "Fais-moi un graphe. pour chiffre d'affaires entre 2022 et 2024",
         )
         self.assertIsNone(
             _chart_followup_query("Fais-moi un graphe de l'EBITDA.", history)
@@ -4024,6 +4222,24 @@ class SupervisorStateGraphTests(SimpleTestCase):
 
 
 class DeterministicStateGraphPlanningTests(SimpleTestCase):
+    def test_chart_series_are_aligned_on_common_observed_years(self):
+        aligned = _align_comparative_chart_series([
+            {"metric": "revenue", "labels": ["2021", "2022", "2023"], "values": [1, 2, 3]},
+            {"metric": "ebitda", "labels": ["2022", "2023"], "values": [20, 30]},
+        ])
+
+        self.assertEqual(aligned[0]["labels"], ["2022", "2023"])
+        self.assertEqual(aligned[0]["values"], [2, 3])
+        self.assertEqual(aligned[1]["values"], [20, 30])
+
+    def test_chart_does_not_mix_amounts_and_ratios_on_one_axis(self):
+        compatible = _compatible_comparative_chart_series([
+            {"metric": "revenue"}, {"metric": "ebitda"},
+            {"metric": "roe"}, {"metric": "operating_margin"},
+        ])
+
+        self.assertEqual([item["metric"] for item in compatible], ["revenue", "ebitda"])
+
     @patch(
         "documents.services.agent.state_graph_workflow.legacy.build_multihop_plan",
         side_effect=AssertionError("Le planner LLM ne doit pas être appelé"),
@@ -4047,3 +4263,29 @@ class DeterministicStateGraphPlanningTests(SimpleTestCase):
             state["plan"]["steps"][0]["years"],
             list(range(2021, 2026)),
         )
+
+    @patch(
+        "documents.services.agent.state_graph_workflow.legacy.build_multihop_plan",
+        side_effect=AssertionError("Le planner LLM ne doit pas être appelé"),
+    )
+    def test_detailed_report_keeps_kpis_and_outlook_document_steps(self, mocked_planner):
+        question = (
+            "Génère un rapport PDF détaillé sur HPS entre 2021 et 2025 comprenant "
+            "le chiffre d'affaires, l'EBITDA, le résultat net, le ROE et la marge "
+            "opérationnelle. Vérifie les perspectives annoncées dans les résultats "
+            "ultérieurs et ajoute les graphiques."
+        )
+
+        state = _plan_node({"question": question, "results": [], "llm_calls": []})
+        steps = state["plan"]["steps"]
+
+        mocked_planner.assert_not_called()
+        self.assertEqual(
+            {step.get("metric") for step in steps if step["kind"] == "financial_series"},
+            {"revenue", "ebitda", "net_income", "roe", "operating_margin"},
+        )
+        self.assertGreaterEqual(
+            sum(step["kind"] == "document_search" for step in steps), 2
+        )
+        self.assertEqual(state["plan"]["chart"]["chart_type"], "line")
+        self.assertEqual(len(state["plan"]["chart"]["colors"]), 5)

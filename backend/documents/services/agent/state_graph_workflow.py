@@ -86,6 +86,42 @@ class MultiHopGraphState(TypedDict):
     llm_calls: NotRequired[list[dict[str, Any]]]
 
 
+SPECIALIZED_MAX_STEPS = 10
+
+
+def _merge_plan_steps(existing, additions, *, max_steps=SPECIALIZED_MAX_STEPS):
+    """Merge specialist retrieval without replacing mandatory KPI steps."""
+    merged = []
+    seen = set()
+    used_ids = set()
+    for index, original in enumerate(list(existing or []) + list(additions or []), start=1):
+        step = dict(original)
+        signature = (
+            step.get("kind"), step.get("metric"),
+            " ".join(str(step.get("query") or "").lower().split()),
+            tuple(step.get("years") or []),
+        )
+        if signature in seen:
+            continue
+        seen.add(signature)
+        step_id = step.get("id") or f"step_{index}"
+        if step_id in used_ids:
+            step_id = f"{step_id}_{index}"
+        step["id"] = step_id
+        used_ids.add(step_id)
+        merged.append(step)
+        if len(merged) >= max_steps:
+            break
+    return merged
+
+
+def _has_financial_steps(state: MultiHopGraphState) -> bool:
+    return any(
+        step.get("kind") == "financial_series"
+        for step in (state.get("plan") or {}).get("steps", [])
+    )
+
+
 def _plan_node(state: MultiHopGraphState) -> dict[str, Any]:
     started = time.perf_counter()
     requirements = normalize_query(state["question"])
@@ -133,7 +169,14 @@ def _plan_node(state: MultiHopGraphState) -> dict[str, Any]:
             ValueError,
         ):
             raw_plan = None
-    plan = repair_plan(raw_plan, requirements, max_steps=legacy.MAX_STEPS)
+    max_steps = (
+        SPECIALIZED_MAX_STEPS
+        if requirements.get("requires_report_generation")
+        or narrative_consistency
+        or outlook_verification
+        else legacy.MAX_STEPS
+    )
+    plan = repair_plan(raw_plan, requirements, max_steps=max_steps)
     if narrative_consistency:
         plan = plan or {
             "objective": requirements["original_query"],
@@ -143,8 +186,11 @@ def _plan_node(state: MultiHopGraphState) -> dict[str, Any]:
         # Temporal narrative searches need balanced coverage. One parallel hop
         # per explicit publication year prevents a globally relevant report
         # from occupying every retrieval slot.
-        plan["steps"] = narrative_search_steps(
-            state["question"], max_steps=legacy.MAX_STEPS
+        narrative_limit = max_steps - 2 if outlook_verification else max_steps
+        plan["steps"] = _merge_plan_steps(
+            plan.get("steps"),
+            narrative_search_steps(state["question"], max_steps=max_steps),
+            max_steps=narrative_limit,
         )
     if outlook_verification:
         plan = plan or {
@@ -152,10 +198,14 @@ def _plan_node(state: MultiHopGraphState) -> dict[str, Any]:
             "steps": [],
             "chart": requirements.get("chart"),
         }
-        plan["steps"] = outlook_plan_steps(
-            state["question"],
-            requirements.get("metrics"),
-            max_steps=legacy.MAX_STEPS,
+        outlook_steps = [
+            step for step in outlook_plan_steps(
+                state["question"], requirements.get("metrics"), max_steps=max_steps
+            )
+            if step.get("kind") == "document_search"
+        ]
+        plan["steps"] = _merge_plan_steps(
+            plan.get("steps"), outlook_steps, max_steps=max_steps,
         )
     if explicit_comparison and not plan:
         plan = {
@@ -170,6 +220,20 @@ def _plan_node(state: MultiHopGraphState) -> dict[str, Any]:
         # known to be ``not_available``. Keep the request in the comparative
         # engine, but skip every evidence hop until such a series is imported.
         plan["steps"] = []
+    if should_generate_financial_report(state["question"]) and plan:
+        chart_details = plan.get("chart")
+        if chart_details and not chart_details.get("chart_type"):
+            # A validated report is a final deliverable: a generic request for
+            # available charts should render directly instead of opening a
+            # second chart-choice conversation.
+            palette = ["violet", "bleu", "turquoise", "orange", "vert", "rouge"]
+            metric_count = max(1, len(requirements.get("metrics") or []))
+            plan["chart"] = {
+                **chart_details,
+                "chart_type": "line",
+                "colors": palette[:metric_count],
+                "color": palette[0],
+            }
     return {
         "plan": plan or {},
         "timings": {"planning": round(time.perf_counter() - started, 3)},
@@ -247,6 +311,12 @@ def _route_after_verification(state: MultiHopGraphState) -> str:
     status = (state.get("evidence_verification") or {}).get("status")
     if status == "retry":
         return "retry"
+    if _has_financial_steps(state):
+        # A composed report must first retain its KPI comparisons and
+        # commentary. Specialist narrative/outlook engines enrich that result
+        # later instead of replacing the complete financial path.
+        if status != "insufficient" or should_generate_financial_report(state["question"]):
+            return "comparative"
     if should_verify_outlook(state["question"]):
         # The outlook engine must distinguish missing evidence from a missed
         # target itself; the generic insufficient response cannot do that.
@@ -274,8 +344,12 @@ def _narrative_consistency_node(state: MultiHopGraphState) -> dict[str, Any]:
     )
     timings = dict(state.get("timings", {}))
     timings["narrative_consistency"] = round(time.perf_counter() - started, 3)
+    existing_answer = (state.get("answer") or "").strip()
+    answer = result["answer"]
+    if existing_answer and existing_answer != answer:
+        answer = f"{existing_answer}\n\n{answer}"
     return {
-        "answer": result["answer"],
+        "answer": answer,
         "narrative_consistency": result,
         "timings": timings,
         "llm_calls": llm_calls,
@@ -293,8 +367,12 @@ def _outlook_verification_node(state: MultiHopGraphState) -> dict[str, Any]:
     )
     timings = dict(state.get("timings", {}))
     timings["outlook_verification"] = round(time.perf_counter() - started, 3)
+    existing_answer = (state.get("answer") or "").strip()
+    answer = result["answer"]
+    if existing_answer and existing_answer != answer:
+        answer = f"{existing_answer}\n\n{answer}"
     return {
-        "answer": result["answer"],
+        "answer": answer,
         "outlook_verification": result,
         "timings": timings,
         "llm_calls": llm_calls,
@@ -408,6 +486,8 @@ def _route_after_comparative_analysis(state: MultiHopGraphState) -> str:
         return "unavailable"
     if state.get("comparative_search_steps") and not state.get("comparative_search_done"):
         return "targeted_retrieval"
+    if should_generate_financial_report(state["question"]):
+        return "commentary"
     claim_intent = management_claim_intent(state["question"])
     if claim_intent["required"] and not claim_intent["augment_existing_analysis"]:
         return "claim_verification"
@@ -503,6 +583,10 @@ def _financial_commentary_node(state: MultiHopGraphState) -> dict[str, Any]:
 def _route_after_financial_commentary(state: MultiHopGraphState) -> str:
     if should_verify_management_claim(state["question"]):
         return "management_claim_verification"
+    if should_compare_narratives(state["question"]):
+        return "narrative_consistency"
+    if should_verify_outlook(state["question"]):
+        return "outlook_verification"
     if (
         should_generate_executive_summary(state["question"])
         or should_generate_financial_report(state["question"])
@@ -542,6 +626,30 @@ def _management_claim_verification_node(
 def _route_after_management_claim_verification(
     state: MultiHopGraphState,
 ) -> str:
+    if should_compare_narratives(state["question"]):
+        return "narrative_consistency"
+    if should_verify_outlook(state["question"]):
+        return "outlook_verification"
+    if (
+        should_generate_executive_summary(state["question"])
+        or should_generate_financial_report(state["question"])
+    ):
+        return "executive_summary"
+    return "chart"
+
+
+def _route_after_narrative_consistency(state: MultiHopGraphState) -> str:
+    if should_verify_outlook(state["question"]):
+        return "outlook_verification"
+    if (
+        should_generate_executive_summary(state["question"])
+        or should_generate_financial_report(state["question"])
+    ):
+        return "executive_summary"
+    return "chart"
+
+
+def _route_after_outlook_verification(state: MultiHopGraphState) -> str:
     if (
         should_generate_executive_summary(state["question"])
         or should_generate_financial_report(state["question"])
@@ -580,6 +688,33 @@ def _route_after_executive_summary(state: MultiHopGraphState) -> str:
     return "chart"
 
 
+def _align_comparative_chart_series(series: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Align heterogeneous KPI series on observed common years only."""
+    if not series:
+        return []
+    label_sets = [set(item.get("labels") or []) for item in series]
+    common = set.intersection(*label_sets) if label_sets else set()
+    ordered = [label for label in series[0].get("labels") or [] if label in common]
+    if len(ordered) < 2:
+        return series
+    aligned = []
+    for item in series:
+        values_by_label = dict(zip(item.get("labels") or [], item.get("values") or []))
+        aligned.append({
+            **item,
+            "labels": ordered,
+            "values": [values_by_label[label] for label in ordered],
+        })
+    return aligned
+
+
+def _compatible_comparative_chart_series(series: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Avoid plotting monetary amounts and percentage ratios on one axis."""
+    ratio_metrics = {"roe", "roa", "operating_margin", "net_margin", "ebitda_margin"}
+    monetary = [item for item in series if item.get("metric") not in ratio_metrics]
+    return monetary if len(monetary) >= 2 and len(monetary) != len(series) else series
+
+
 def _chart_node(state: MultiHopGraphState) -> dict[str, Any]:
     started = time.perf_counter()
     chart_details = state.get("plan", {}).get("chart")
@@ -587,9 +722,12 @@ def _chart_node(state: MultiHopGraphState) -> dict[str, Any]:
         state.get("comparative_analysis") or {}
     ).get("chart_data") or []
     if chart_details and len(comparative_series) > 1:
+        chart_series = _compatible_comparative_chart_series(
+            _align_comparative_chart_series(comparative_series)
+        )
         chart_type = chart_details.get("chart_type")
         colors = chart_details.get("colors") or []
-        if chart_type not in {"line", "bar"} or len(colors) < len(comparative_series):
+        if chart_type not in {"line", "bar"} or len(colors) < len(chart_series):
             chart_result = {
                 "answer": (
                     f"{state['answer']}\n\nChoisissez un graphique en courbes ou en barres "
@@ -601,7 +739,7 @@ def _chart_node(state: MultiHopGraphState) -> dict[str, Any]:
         else:
             rendered = legacy.t.comparative_chart_tool(
                 chart_type,
-                comparative_series,
+                chart_series,
                 title="Comparaison des indicateurs HPS",
                 colors=colors,
             )
@@ -621,7 +759,7 @@ def _chart_node(state: MultiHopGraphState) -> dict[str, Any]:
                         "args": {
                             **chart_details,
                             "multi_series": True,
-                            "metrics": [item["metric"] for item in comparative_series],
+                            "metrics": [item["metric"] for item in chart_series],
                         },
                     },
                 }
@@ -722,8 +860,20 @@ def build_stategraph():
             "unavailable": "comparative_unavailable",
         },
     )
-    workflow.add_edge("narrative_consistency", "chart")
-    workflow.add_edge("outlook_verification", "chart")
+    workflow.add_conditional_edges(
+        "narrative_consistency",
+        _route_after_narrative_consistency,
+        {
+            "outlook_verification": "outlook_verification",
+            "executive_summary": "executive_summary",
+            "chart": "chart",
+        },
+    )
+    workflow.add_conditional_edges(
+        "outlook_verification",
+        _route_after_outlook_verification,
+        {"executive_summary": "executive_summary", "chart": "chart"},
+    )
     workflow.add_edge("comparative_retrieval", "evidence_builder")
     workflow.add_edge("comparative_unavailable", END)
     workflow.add_edge("insufficient_response", "chart")
@@ -732,6 +882,8 @@ def build_stategraph():
         _route_after_financial_commentary,
         {
             "management_claim_verification": "management_claim_verification",
+            "narrative_consistency": "narrative_consistency",
+            "outlook_verification": "outlook_verification",
             "executive_summary": "executive_summary",
             "chart": "chart",
         },
@@ -740,6 +892,8 @@ def build_stategraph():
         "management_claim_verification",
         _route_after_management_claim_verification,
         {
+            "narrative_consistency": "narrative_consistency",
+            "outlook_verification": "outlook_verification",
             "executive_summary": "executive_summary",
             "chart": "chart",
         },

@@ -137,7 +137,8 @@ _CONTEXT_REFERENCE_RE = re.compile(
     r"compare[- ]?(?:le|la|les)\s+(?:deux|m[êe]mes?|pr[ée]c[ée]dent\w*)|"
     r"explique[- ]?(?:le|la|les)\s+(?:deux|m[êe]mes?|pr[ée]c[ée]dent\w*)|"
     r"fais[- ]?(?:en|le|la|les)|transforme[- ]?(?:le|la|les)|"
-    r"affiche[- ]?(?:le|la|les)|ajoute[- ]?(?:le|la|les))\b",
+    r"affiche-(?:le|la|les)|affiche\s+(?:ça|cela|ceci)|"
+    r"ajoute[- ]?(?:le|la|les))\b",
     re.IGNORECASE,
 )
 _CONTEXT_INTERPRETATION_RE = re.compile(
@@ -216,7 +217,10 @@ def _chart_request_details(question):
         return None
     if "horizont" in q:
         chart_type = "bar_horizontal"
-    elif re.search(r"\b(courbe|ligne)\b", q):
+    elif re.search(
+        r"\bcourbes?\b|\bgraphiques?\s+en\s+lignes?\b|\blines?\s+charts?\b",
+        q,
+    ):
         chart_type = "line"
     elif re.search(r"\b(camembert|pie)\b", q):
         chart_type = "pie"
@@ -246,6 +250,23 @@ def _resolve_contextual_followup(question, history):
     """
     clean = " ".join((question or "").split())
     if not clean or not history or _CONTEXT_SOCIAL_RE.match(clean):
+        return clean
+    # A complete deliverable request is self-contained even when it contains
+    # verbs such as "ajoute les graphiques". The generic follow-up detector
+    # used to interpret that wording as a reference to the previous answer and
+    # injected raw chat/table content into the report objective.
+    if should_generate_financial_report(clean):
+        return clean
+
+    # "Affiche les preuves de l'affirmation suivante : ..." is a complete
+    # claim-verification request. The leading verb "Affiche" must not turn it
+    # into a follow-up and inject unrelated tables or chart wording from the
+    # previous conversation.
+    if re.search(
+        r"\b(?:l['’])?(?:affirmation|d[ée]claration)\s+suivante\b",
+        clean,
+        re.IGNORECASE,
+    ):
         return clean
 
     previous_assistant = next(
@@ -781,7 +802,13 @@ def _report_charts_from_brief(brief: dict, configuration: dict) -> tuple[str, li
     chart_type = configuration.get("chart_type") or "bar"
     colors = configuration.get("chart_colors") or ["violet", "bleu", "turquoise", "orange"]
     markdown, calls = [], []
-    for index, metric in enumerate((brief.get("key_metrics") or [])[:6]):
+    comparative_chart_data = {
+        item.get("metric"): item
+        for item in ((brief.get("comparative_analysis") or {}).get("chart_data") or [])
+        if isinstance(item, dict) and item.get("metric")
+    }
+    candidates = brief.get("key_metrics") or list(comparative_chart_data.values())
+    for index, metric in enumerate(candidates[:6]):
         points = metric.get("series") or metric.get("points") or []
         labels, values = [], []
         for point in points:
@@ -796,8 +823,19 @@ def _report_charts_from_brief(brief: dict, configuration: dict) -> tuple[str, li
             labels.append(str(point["year"]))
             values.append(value)
         if len(labels) < 2:
+            fallback = comparative_chart_data.get(metric.get("metric")) or {}
+            fallback_labels = fallback.get("labels") or []
+            fallback_values = fallback.get("values") or []
+            if len(fallback_labels) >= 2 and len(fallback_labels) == len(fallback_values):
+                labels = [str(label) for label in fallback_labels]
+                values = [float(value) for value in fallback_values]
+        if len(labels) < 2:
             continue
-        title = str(metric.get("label") or metric.get("metric") or "Indicateur")
+        fallback = comparative_chart_data.get(metric.get("metric")) or {}
+        title = str(
+            metric.get("label") or fallback.get("label")
+            or metric.get("metric") or "Indicateur"
+        )
         color = colors[index % len(colors)] if colors else "violet"
         rendered = render_chart_tool(
             chart_type=chart_type,
@@ -1897,6 +1935,18 @@ def report_generate_api(request):
     started = time.time()
     configuration = data.get("configuration") or {}
     chart_markdown, chart_calls = _report_charts_from_brief(brief, configuration)
+    selected_sections = set(configuration.get("sections") or [])
+    charts_requested = (
+        "charts" in selected_sections
+        and configuration.get("include_charts", True)
+    )
+    if charts_requested and not chart_markdown:
+        return JsonResponse({
+            "error": (
+                "Les graphiques ont été sélectionnés, mais aucune série KPI "
+                "contenant au moins deux valeurs validées n'a pu être rendue."
+            ),
+        }, status=422)
     if chart_markdown:
         brief = dict(brief)
         brief["chart_markdown"] = chart_markdown

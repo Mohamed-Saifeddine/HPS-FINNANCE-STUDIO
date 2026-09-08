@@ -55,7 +55,7 @@ _AUGMENTED_ANALYSIS_RE = re.compile(
     re.I,
 )
 _FORWARD_OR_CAUSAL_RE = re.compile(
-    r"devrait|devra|permettr|objectif|ambition|gr[aâ]ce [àa]|port[ée] par|"
+    r"devrait|devra|permettr|objectif|ambition|gr[aâ]ce [àa]|port[ée]e?\s+par|"
     r"en raison de|s['’]explique|attribu|strat[ée]gi|acquisition|international",
     re.I,
 )
@@ -115,7 +115,10 @@ def management_claim_intent(question: str) -> dict[str, Any]:
     has_action = bool(_CLAIM_ACTION_RE.search(normalized))
     has_verification = bool(_VERIFICATION_RE.search(normalized))
     explicit_relation = bool(_EXPLICIT_RELATION_RE.search(normalized))
-    required = has_verification and (explicit_relation or (has_source and has_action))
+    has_causal_claim = bool(_FORWARD_OR_CAUSAL_RE.search(normalized))
+    required = has_verification and (
+        explicit_relation or (has_source and (has_action or has_causal_claim))
+    )
     reasons = []
     if has_source:
         reasons.append("management_or_claim_source")
@@ -125,10 +128,15 @@ def management_claim_intent(question: str) -> dict[str, Any]:
         reasons.append("verification_request")
     if explicit_relation:
         reasons.append("claim_to_results_relation")
+    if has_causal_claim:
+        reasons.append("causal_or_forward_claim")
     return {
         "required": required,
         "augment_existing_analysis": bool(_AUGMENTED_ANALYSIS_RE.search(normalized)),
-        "score": sum((has_source, has_action, has_verification, explicit_relation)),
+        "score": sum((
+            has_source, has_action, has_verification, explicit_relation,
+            has_causal_claim,
+        )),
         "reasons": reasons,
     }
 

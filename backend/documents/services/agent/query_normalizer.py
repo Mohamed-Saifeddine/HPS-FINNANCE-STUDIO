@@ -35,7 +35,10 @@ from documents.services.agent.financial_report_generator import (
 
 
 _RANGE_RE = re.compile(
-    r"(?:entre|de|du|between|from)\s*((?:19|20)\d{2})\s*"
+    r"(?:entre|de|du|between|from|"
+    r"couvrant(?:\s+(?:les?|la))?(?:\s+(?:exercices?|p[ée]riode))?|"
+    r"sur\s+(?:la\s+)?p[ée]riode(?:\s+de)?|(?:les?\s+)?exercices?)"
+    r"\s*((?:19|20)\d{2})\s*"
     r"(?:et|and|a|à|au|to|[-–])\s*((?:19|20)\d{2})",
     re.I,
 )
@@ -65,7 +68,10 @@ _CONCEPTS = (
 )
 _CHART_TYPES = (
     ("bar_horizontal", re.compile(r"barres?\s+horizontales?|horizontal\s+bars?", re.I)),
-    ("line", re.compile(r"\b(?:courbes?|lignes?|lines?)\b", re.I)),
+    ("line", re.compile(
+        r"\bcourbes?\b|\bgraphiques?\s+en\s+lignes?\b|\blines?\s+charts?\b",
+        re.I,
+    )),
     ("pie", re.compile(r"\b(?:camemberts?|pie)\b", re.I)),
     ("area", re.compile(r"\b(?:aires?|area)\b", re.I)),
     ("bar", re.compile(r"\b(?:barres?|histogrammes?|bars?)\b", re.I)),
@@ -82,7 +88,7 @@ _COLORS = (
     ("turquoise", re.compile(r"\b(?:turquoises?|teal)\b", re.I)),
 )
 _CHART_RE = re.compile(
-    r"graphique|graphe|diagramme|visualis|chart|courbe|ligne|barre|histogramme|"
+    r"graphique|graphe|diagramme|visualis|chart|courbe|barre|histogramme|"
     r"camembert|\bpie\b|\baire\b|\barea\b",
     re.I,
 )

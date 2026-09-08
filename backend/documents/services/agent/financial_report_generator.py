@@ -20,10 +20,14 @@ from documents.services.agent.report_planner import (
 
 
 _REPORT_REQUEST_RE = re.compile(
-    r"\b(?:g[ée]n[èe]re|cr[ée]e|pr[ée]pare|produis|fais(?:-moi)?|exporte|"
+    r"\b(?:g[ée]n[èe]re|g[ée]n[ée]rer|cr[ée]e|cr[ée]er|pr[ée]pare|pr[ée]parer|"
+    r"produis|produire|fais(?:-moi)?|fait|faire|exporte|exporter|"
     r"r[ée]dige|construis)\b.{0,80}\b(?:rapport\s+financier|rapport\s+complet|"
     r"rapport\s+pdf|rapport\s+(?:sur|pour|de|des|d['’])|document\s+financier|livrable|note\s+(?:pour\s+)?"
     r"(?:le\s+)?comit[ée]\s+(?:de\s+)?direction|dossier\s+financier)\b|"
+    r"\b(?:g[ée]n[èe]re|g[ée]n[ée]rer|fais(?:-moi)?|fait|faire|cr[ée]e|cr[ée]er|"
+    r"pr[ée]pare|pr[ée]parer|r[ée]dige|r[ée]diger|produis|produire)\s+"
+    r"(?:un|le|ce)?\s*rapport\b|"
     r"\b(?:rapport\s+financier|rapport\s+complet|rapport\s+pdf|livrable\s+financier)\b",
     re.I | re.S,
 )
@@ -43,6 +47,33 @@ def _first_nonempty(*values: str | None) -> str:
         if value and value.strip():
             return value.strip()
     return ""
+
+
+def _clean_report_objective(question: str) -> str:
+    """Keep only the current request, never serialized conversation context."""
+    value = " ".join((question or "").split())
+    marker = re.search(r"\bNouvelle demande\s*:\s*", value, re.I)
+    if marker:
+        value = value[marker.end():].strip()
+    return value
+
+
+_DOCUMENT_NOISE_RE = re.compile(
+    r"mentions\s+obligatoires\s+dans\s+le\s+rapport|"
+    r"pages?\s+du?\s*rapport\s+financier\s+annuel|"
+    r"[-_=|]{18,}",
+    re.I,
+)
+
+
+def _sanitize_report_markdown(markdown: str) -> str:
+    """Remove OCR/table-of-contents debris without rewriting valid evidence."""
+    kept: list[str] = []
+    for line in (markdown or "").splitlines():
+        if _DOCUMENT_NOISE_RE.search(line):
+            continue
+        kept.append(line.rstrip())
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(kept)).strip()
 
 
 def _display_period(periods: list[int] | None) -> str:
@@ -280,8 +311,12 @@ def _report_output_is_complete(answer: str, brief: dict[str, Any]) -> bool:
     for item in selected.values():
         if item.get("custom") and f"## {item.get('label')}" not in answer:
             return False
-    metrics = ((brief.get("comparative_analysis") or {}).get("metrics") or [])
-    minimum_words = min(1200, max(450, 260 + (120 * len(metrics))))
+    metrics = (
+        brief.get("key_metrics")
+        or (brief.get("comparative_analysis") or {}).get("metrics")
+        or []
+    )
+    minimum_words = min(2200, max(800, 450 + (220 * len(metrics))))
     return len(re.findall(r"\b[\wÀ-ÿ'-]+\b", answer)) >= minimum_words
 
 
@@ -348,15 +383,17 @@ def build_financial_report_brief(
     outlook_verification = outlook_verification or {}
     commentary_brief = commentary.get("brief") or {}
     references = _collect_references(evidence_pack)
+    clean_question = _clean_report_objective(question)
     key_metrics = (
         (executive_summary.get("brief") or {}).get("key_metrics")
         or (commentary_brief.get("comparative_analysis") or {}).get("metrics")
+        or comparative_analysis.get("metrics")
         or []
     )
-    title = _infer_report_title(question, key_metrics, comparative_analysis)
+    title = _infer_report_title(clean_question, key_metrics, comparative_analysis)
     metric_tables = _metric_tables_markdown(key_metrics)
     report_plan = build_report_plan(
-        question,
+        clean_question,
         title=title,
         key_metrics=key_metrics,
         comparative_analysis=comparative_analysis,
@@ -377,7 +414,7 @@ def build_financial_report_brief(
     return {
         "version": "1.0",
         "title": title,
-        "objective": " ".join((question or "").split()),
+        "objective": clean_question,
         "report_plan": report_plan,
         "executive_summary": executive_summary.get("answer") or "",
         "financial_commentary": commentary.get("answer") or "",
@@ -387,6 +424,7 @@ def build_financial_report_brief(
         "verified_facts": commentary_brief.get("verified_facts") or [],
         "validated_calculations": commentary_brief.get("validated_calculations") or [],
         "documented_drivers": commentary_brief.get("documented_drivers") or [],
+        "documentary_context": commentary_brief.get("documentary_context") or [],
         "external_evidence": commentary_brief.get("external_evidence") or [],
         "conflicts": commentary_brief.get("conflicts") or [],
         "missing_information": commentary_brief.get("missing_information") or {},
@@ -476,6 +514,34 @@ def deterministic_financial_report(brief: dict[str, Any]) -> str:
         narrative = brief.get("narrative_consistency")
         if narrative:
             sections.extend(["", "## Analyse documentaire", narrative])
+        else:
+            documentary = brief.get("documentary_context") or []
+            if documentary:
+                sections.extend(["", "## Analyse documentaire"])
+                for item in documentary[:10]:
+                    statement = " ".join(str(item.get("statement") or "").split())
+                    references = [
+                        source.get("reference") for source in item.get("sources") or []
+                        if source.get("reference")
+                    ]
+                    citation = f" **{references[0]}**." if references else "."
+                    sections.append(f"{statement}{citation}")
+
+    if "risks" in selected:
+        risks = [
+            item for item in brief.get("documentary_context") or []
+            if item.get("domain") == "risk"
+        ]
+        if risks:
+            sections.extend(["", "## Analyse des risques"])
+            for item in risks[:6]:
+                reference = next((
+                    source.get("reference") for source in item.get("sources") or []
+                    if source.get("reference")
+                ), None)
+                sections.append(
+                    f"- {item.get('statement')}" + (f" **{reference}**." if reference else ".")
+                )
 
     if brief.get("management_claim_verification") and "claims" in selected:
         sections.extend([
@@ -517,6 +583,14 @@ def deterministic_financial_report(brief: dict[str, Any]) -> str:
     if brief.get("chart_markdown") and "charts" in selected and (plan.get("options") or {}).get("include_charts", True):
         sections.extend(["", "## Graphiques et visualisations", brief["chart_markdown"]])
 
+    if "explainability" in selected and brief.get("references"):
+        sections.extend([
+            "", "## Traçabilité des conclusions",
+            "Les constats chiffrés proviennent des séries validées et les éléments "
+            "qualitatifs restent rattachés aux passages documentaires cités. Les "
+            "interprétations non étayées ne sont pas retenues.",
+        ])
+
     limitations = []
     missing = brief.get("missing_information") or {}
     if any(missing.values()):
@@ -551,11 +625,11 @@ def deterministic_financial_report(brief: dict[str, Any]) -> str:
         )
         conclusion = (
             f"La lecture consolidée met en évidence {directions}. "
-            "Ces trajectoires doivent être appréciées conjointement : la progression "
+            "Ces trajectoires s'apprécient conjointement : la progression "
             "d'un indicateur ne suffit pas à conclure à une amélioration globale si les "
             "ratios de rentabilité ou le résultat évoluent différemment. "
-            "Les décisions doivent donc s'appuyer sur les tendances validées, les "
-            "références documentaires et les limites signalées dans ce rapport."
+            "La conclusion reste bornée aux tendances validées, aux références "
+            "documentaires et aux limites signalées dans ce rapport."
             if directions else
             "Les preuves disponibles ne permettent pas de formuler une conclusion financière détaillée."
         )
@@ -563,7 +637,7 @@ def deterministic_financial_report(brief: dict[str, Any]) -> str:
             "", "## Conclusion générale",
             conclusion,
         ])
-    return "\n".join(sections).strip()
+    return _sanitize_report_markdown("\n".join(sections))
 
 
 def prepare_financial_report(question: str, **kwargs) -> dict[str, Any]:
@@ -610,7 +684,7 @@ def generate_financial_report_from_brief(
         )
         if llm_trace is not None:
             llm_trace.append(call.trace())
-        answer = _normalize_report_markdown(call.content).replace(
+        answer = _sanitize_report_markdown(_normalize_report_markdown(call.content)).replace(
             "https://api.chart-image/", "/api/chart-image/"
         ).replace("http://api.chart-image/", "/api/chart-image/")
         if "kpi_tables" in selected_sections:

@@ -8,7 +8,7 @@ Niveau : <<DETAIL_LEVEL>>
 
 - `executive` : 1 à 3 paragraphes très synthétiques, centrés sur les messages essentiels.
 - `standard` : constats, facteurs documentés, points d'attention et limites, sans répétition.
-- `detailed` : analyse développée et structurée, tout en restant strictement bornée par les preuves.
+- `detailed` : analyse développée et structurée de 900 à 1 600 mots lorsque plusieurs KPI ou passages sont disponibles, tout en restant strictement bornée par les preuves.
 
 # Règles impératives
 
@@ -20,6 +20,8 @@ Niveau : <<DETAIL_LEVEL>>
 - Ne produis aucune variation annuelle si la période correspondante n'existe pas dans `validated_calculations`.
 - N'ajoute aucun chiffre, pourcentage, date, année, page, formule, facteur ou risque absent du brief.
 - Distingue clairement observation chiffrée, facteur explicitement documenté et contexte concomitant.
+- En mode `detailed`, développe une lecture d'ensemble, une analyse par indicateur, les variations majeures, les facteurs documentés, le contexte issu des chunks, les limites et une conclusion. Ne raccourcis pas la réponse à une liste de chiffres.
+- Utilise le texte de `documentary_context` pour expliquer ce que les rapports déclarent, avec sa référence, en précisant qu'il s'agit d'un contexte lorsqu'aucun lien causal n'est établi.
 - Une baisse de marge associée à une hausse du chiffre d'affaires ne prouve pas une augmentation des coûts.
 - N'évoque pas de coûts, de marges, de pression, de défi, de cause possible ou de facteur potentiel absent du brief, même avec une formulation prudente.
 - N'emploie une formulation causale que si l'élément figure dans `documented_drivers`. Le `documentary_context` ne prouve jamais une causalité.

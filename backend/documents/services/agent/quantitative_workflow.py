@@ -21,7 +21,8 @@ from documents.services.agent.tools import (
 
 CHART_KEYWORDS = re.compile(
     r"graphique|graphe|diagramme|chart|visualis|camembert|courbe|histogramme|"
-    r"\bbarres?\b|\bbar\b|\bpie\b|\baire\b|\barea\b|\bline\b|\bhorizontal\s+bar",
+    r"\bbarres?\b|\bbar\b|\bpie\b|\baire\b|\barea\b|"
+    r"\blines?\s+charts?\b|\bgraphiques?\s+en\s+lignes?\b|\bhorizontal\s+bar",
     re.IGNORECASE,
 )
 COLOR_WORDS = re.compile(
@@ -81,7 +82,10 @@ def parse_chart_request(question):
 
     if "horizont" in q or re.search(r"horizontal\s+bar", q):
         chart_type = "bar_horizontal"
-    elif re.search(r"\b(courbe|ligne|line)\b", q):
+    elif re.search(
+        r"\bcourbes?\b|\bgraphiques?\s+en\s+lignes?\b|\blines?\s+charts?\b",
+        q,
+    ):
         chart_type = "line"
     elif re.search(r"\b(camembert|pie)\b", q):
         chart_type = "pie"

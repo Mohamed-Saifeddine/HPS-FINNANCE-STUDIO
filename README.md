@@ -55,6 +55,9 @@ composants contrôlés ; le LLM planifie, choisit des outils et synthétise les 
 - Financial Commentary Engine : commentaire professionnel strictement limité aux preuves validées.
 - Executive Summary Engine : synthèse décisionnelle des résultats déjà validés.
 - Financial Report Generator : brouillon de rapport, révision conversationnelle et export PDF.
+- Narrative Consistency Engine : comparaison de l'évolution du discours du management entre rapports.
+- Management Claim Verification Engine : confrontation des affirmations de la direction aux KPI et aux preuves.
+- Outlook Verification Engine : comparaison des perspectives annoncées avec les résultats publiés ensuite.
 - Graphiques : barres, barres horizontales, courbe, camembert et aire.
 - Conversations persistées, appels d'outils et sources auditables.
 - Interface React avec Accueil, Chat, Documents, thèmes et aperçu PDF.
@@ -141,6 +144,14 @@ professionnelle. Pour une demande destinée à la direction, `executive_summary`
 condense enfin les sorties déjà validées sans nouveau retrieval ni nouveau calcul.
 Ce graphe n'a pas encore de checkpointer global : la mémoire entre
 requêtes HTTP reste assurée par PostgreSQL.
+
+Le graphe est donc *stateful pendant une invocation*, et non un état global partagé
+entre tous les utilisateurs. Chaque nœud enrichit le même `HPSGraphState` : le plan,
+les résultats des branches parallèles, les preuves, la vérification, les analyses,
+les graphiques et les temps restent disponibles pour les nœuds suivants. Pour le tour
+suivant, `Conversation` et `AgentInteraction` reconstruisent le contexte utile envoyé
+au backend. Cette distinction évite de confondre mémoire conversationnelle et
+checkpointer LangGraph.
 
 Le nœud `comparative_analysis` calcule sans LLM les comparaisons N/N-1, variations
 absolues et relatives, CAGR, tendances, points hauts/bas et retournements. Lorsqu'une
@@ -436,7 +447,9 @@ Question
   +-- terme financier ambigu ---------------> clarification, 0 LLM
   +-- KPI simple disponible -----------------> fast metric, 0 LLM
   +-- question boursière simple -------------> fast market, 0 LLM
-  +-- série + graphique déterminable --------> fast chart, 0 LLM
+  +-- KPI + graphique déterminable ----------> fast chart / financial series, 0 LLM
+  +-- graphique avec type/couleurs explicites -> chart_tool direct si la série est prête
+  +-- suivi « fais-moi un graphique » -------> réutilisation de la dernière série
   +-- relation complexe, >= 2 thèmes --------> multi-hop
   +-- financier uniquement ------------------> Financial Agent
   +-- qualitatif uniquement -----------------> Document Agent
@@ -447,6 +460,51 @@ Question
 
 Les chemins rapides expliquent les réponses quasi instantanées : lecture SQL et calcul
 Python, sans génération LLM.
+
+### Routage graphique et continuité conversationnelle
+
+Le routage graphique conserve l'intention de la question originale avant la
+normalisation orthographique. C'est important car le `Query Intelligence Engine`
+peut normaliser un mot comme « graphique » ; la requête de routage séparée conserve
+alors explicitement cette intention. Le backend distingue `chart_requested`,
+`chart_routing_question` et la requête destinée au retrieval.
+
+Le chemin attendu est le suivant :
+
+1. une demande comme « donne-moi le chiffre d'affaires de 2021 à 2025 et fais-moi un
+   graphique » récupère d'abord la série validée et ses sources ;
+2. si le type ou les couleurs ne sont pas précisés, la réponse affiche le tableau et
+   un sélecteur de graphique (`chart_choice_needed`) ; elle ne fabrique pas encore
+   une image arbitraire ;
+3. après sélection du type et des couleurs, le frontend envoie la configuration à
+   `chart_tool`, qui rend le PNG à partir de la série déjà reçue ;
+4. si l'utilisateur demande directement « un graphique en aire, vert », le type et la
+   couleur sont transmis au routage et le système évite une seconde question ;
+5. si l'utilisateur écrit ensuite « fais-moi un graphique pour ces valeurs », le
+   backend réutilise le dernier KPI et la dernière plage d'années de la conversation
+   au lieu de relancer une recherche ambiguë.
+
+Les demandes de rapport suivent un chemin séparé : le `Report Planner` collecte les
+préférences graphiques dans la configuration Human-in-the-Loop. Cette configuration
+ne modifie pas le sélecteur de graphique du chat normal ; les deux workflows partagent
+les données validées, mais pas leur état d'interface.
+
+Le contrat graphique expose notamment :
+
+| Champ | Rôle |
+|---|---|
+| `chart_choice_needed` | indique que la série est prête mais qu'un choix utilisateur est nécessaire |
+| `chart_series_labels` | années ou catégories disponibles |
+| `chart_series_values` | valeurs numériques utilisées par le rendu |
+| `chart_type` | `bar`, `bar_horizontal`, `line`, `pie` ou `area` |
+| `chart_colors` | une couleur par série ou par valeur selon le type |
+| `chart_image_url` | PNG généré après validation du choix |
+| `sources` | rapports, pages et preuves associées à la série |
+
+Une requête graphique ne doit jamais être consommée par le fast-path KPI ou marché
+avant que le routage ait enregistré cette intention. Cette garde corrige le cas où
+le système retournait uniquement le tableau, puis demandait à nouveau le type et la
+couleur alors que l'utilisateur les avait déjà fournis.
 
 ### Query Intelligence Engine
 
@@ -635,6 +693,32 @@ proxy, le système ne relance pas Ollama pour cette étape et produit immédiate
 synthèse comparative déterministe à partir des tendances et calculs validés. Les
 outils financiers, les preuves et les graphiques restent utilisables sans LLM.
 
+### Moteurs narratifs et de vérification
+
+Ces moteurs sont spécialisés et ne sont pas appelés pour une consultation KPI simple.
+Le superviseur les active selon l'intention détectée ; ils travaillent sur les
+passages retrouvés et les preuves validées, puis leurs résultats sont ajoutés au même
+état du StateGraph.
+
+- **Narrative Consistency Engine** (`narrative_consistency.py`) compare le discours
+  sur la croissance, les risques, la stratégie ou les perspectives entre plusieurs
+  rapports. Il classe les thèmes comme maintenus, nouveaux, abandonnés ou modifiés,
+  et conserve les rapports/pages comparés. Une absence signifie « non retrouvé dans
+  les sources analysées », pas « absent de tous les documents ».
+- **Management Claim Verification Engine** (`management_claim_verification.py`)
+  confronte une affirmation du management aux KPI et aux preuves documentaires. Il
+  retourne un statut `supported`, `partially_supported`, `contradicted` ou
+  `insufficient_evidence`, sans transformer une corrélation en preuve et sans
+  compléter une valeur manquante par estimation.
+- **Outlook Verification Engine** (`outlook_verification.py`) relie une perspective
+  annoncée dans un rapport antérieur aux résultats effectivement publiés dans les
+  rapports suivants. Il classe l'objectif comme atteint, partiellement atteint,
+  non atteint ou non évaluable, avec la période, le KPI et les sources nécessaires.
+
+Ces moteurs peuvent être combinés à une analyse financière ou à un rapport. Ils ne
+remplacent ni le retrieval hybride ni les calculs déterministes : ils ajoutent une
+lecture textuelle et une vérification traçable quand la question le demande.
+
 ## 9. Outils financiers et graphiques
 
 | Outil | Fonction |
@@ -649,6 +733,11 @@ outils financiers, les preuves et les graphiques restent utilisables sans LLM.
 | `market_data_tool` | dernier snapshot boursier horodaté |
 | `valuation_tool` | EV/EBITDA et Altman Z si les composants existent |
 | `chart_tool` | rendu matplotlib vers PNG |
+
+Les moteurs `narrative_consistency_engine`, `management_claim_verification_engine`
+et `outlook_verification_engine` sont des étapes spécialisées du workflow, et non
+des outils à appeler pour chaque question. `evidence_builder` et
+`evidence_verifier` fournissent le contrat de preuves utilisé par ces étapes.
 
 ### Formules
 
@@ -966,6 +1055,16 @@ La couverture compte les années distinctes. Une année peut avoir plusieurs doc
 18. `Pour le tableau précédent, utilise des barres rouge, bleu et vert.`
 19. `Crée un camembert de la dette nette si ce type est adapté aux données.`
 20. `Analyse l'impact de la croissance externe sur le CA entre 2021 et 2025 puis crée des barres violet, bleu, turquoise, gris et noir.`
+21. `Compare le discours du management sur la croissance, les risques et la stratégie entre les rapports 2022 à 2025.`
+22. `La direction affirme que la croissance vient de l'expansion internationale : cette affirmation est-elle confirmée par les KPI et les rapports ?`
+23. `Quelles perspectives annoncées dans le rapport 2022 ont été atteintes dans les résultats publiés en 2023 et 2024 ?`
+24. `Vérifie si le chiffre d'affaires 2023 du rapport 2023 est identique à la colonne 2023 du rapport 2024, avec les deux pages sources.`
+25. `Analyse le chiffre d'affaires, le résultat net et la marge nette entre 2021 et 2025, explique les variations documentées et prépare un graphique.`
+26. `Génère un rapport PDF détaillé sur 2021-2025 avec un tableau KPI, une synthèse exécutive, les commentaires, les sources et le graphique précédent.`
+27. `Ajoute une section sur les risques et une section sur les limites, puis montre-moi le brouillon avant l'export PDF.`
+28. `Compare Budget, Forecast et Réalisé pour 2024, puis explique ce qui manque si les sources budgétaires ne sont pas disponibles.`
+29. `Après le tableau du chiffre d'affaires, fais-moi un graphique en aire vert sans me redemander le KPI ni la période.`
+30. `Clique sur la source du chiffre d'affaires 2024 et affiche la page PDF centrée, zoomable, avec le passage exact surligné.`
 
 Vérifier pour chaque cas : exactitude, période, unité, outil, source, page, aperçu PDF,
 temps total et absence de causalité inventée.
@@ -990,7 +1089,10 @@ temps total et absence de causalité inventée.
 - L'application de développement n'a pas encore auth, permissions, rate limiting,
   supervision et durcissement pour une exposition publique.
 - Les endpoints PDF doivent être protégés avant un déploiement multi-utilisateur.
-- Rapports Word/PDF, PPTX, Power BI et prévisions ne sont pas implémentés.
+- L'export PDF est implémenté ; les exports Word, PPTX et Power BI ne le sont pas encore.
+- Les données Budget et Forecast ne sont disponibles que si une source budgétaire ou
+  prévisionnelle validée est ajoutée ; les rapports annuels seuls contiennent surtout
+  le réalisé.
 
 ## 17. Décisions et corrections importantes
 
@@ -1048,7 +1150,14 @@ temps total et absence de causalité inventée.
 - Une couleur par valeur est supportée.
 - Suivi type/couleur réutilisant la série précédente.
 - Graphique multi-hop créé après la collecte des preuves.
-- `OLLAMA_REMOTE_ONLY` empêche le repli silencieux sur le Mac.
+- Préservation de l'intention graphique avant la normalisation de la requête.
+- Blocage du fast-path KPI/marché lorsqu'un graphique est explicitement demandé.
+- Réutilisation du dernier KPI et de la dernière plage d'années pour les suivis
+  comme « fais-moi un graphique pour ces valeurs ».
+- Séparation stricte entre le sélecteur graphique du chat et la configuration
+  graphique du Report Planner.
+- Routage conditionnel des moteurs narratif, claim management et outlook.
+ - `OLLAMA_REMOTE_ONLY` empêche le repli silencieux sur le Mac.
 
 ### Frontend
 

@@ -53,17 +53,36 @@ def _has_chart(chart_result: dict[str, Any] | None) -> bool:
     return "/api/chart-image/" in answer or "![Graphique]" in answer
 
 
-def _chartable_metrics(metrics: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _chartable_metrics(
+    metrics: list[dict[str, Any]],
+    comparative_analysis: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
     """Describe validated KPI series that can become report charts."""
     chartable = []
+    seen = set()
     for metric in metrics:
         points = metric.get("series") or metric.get("points") or []
         years = [point.get("year") for point in points if isinstance(point, dict) and point.get("year") is not None]
         if len(years) < 2:
             continue
+        seen.add(metric.get("metric"))
         chartable.append({
             "metric": metric.get("metric"),
             "label": metric.get("label") or metric.get("metric") or "Indicateur",
+            "years": years,
+        })
+    # Comparative analysis stores its renderable values separately from the
+    # trend summaries used as key_metrics. Accept that canonical shape too.
+    for metric in (comparative_analysis or {}).get("chart_data") or []:
+        metric_id = metric.get("metric")
+        years = metric.get("labels") or []
+        values = metric.get("values") or []
+        if metric_id in seen or len(years) < 2 or len(years) != len(values):
+            continue
+        seen.add(metric_id)
+        chartable.append({
+            "metric": metric_id,
+            "label": metric.get("label") or metric_id or "Indicateur",
             "years": years,
         })
     return chartable
@@ -86,7 +105,7 @@ def build_report_plan(
     # Reports are always detailed. Audience presets used to silently remove
     # sections and made the human-validation form difficult to understand.
     selected = set(DEFAULT_SECTION_IDS)
-    chartable_metrics = _chartable_metrics(key_metrics)
+    chartable_metrics = _chartable_metrics(key_metrics, comparative_analysis)
     chart_available = _has_chart(chart_result) or bool(chartable_metrics)
     if not chart_available:
         selected.discard("charts")
@@ -95,6 +114,11 @@ def build_report_plan(
         "documentary": bool(evidence_pack.get("qualitative_evidence")), "charts": chart_available,
     }
     readiness.update(available_sections or {})
+    # Specialist sections requested by the user should not remain silently
+    # unchecked once their upstream engine has produced usable content.
+    for section_id in ("claims", "market", "explainability"):
+        if readiness.get(section_id):
+            selected.add(section_id)
     labels = _metric_labels(key_metrics)
     sections = []
     for section_id, label, description in SECTION_CATALOG:
